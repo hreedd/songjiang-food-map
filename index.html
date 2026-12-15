@@ -149,7 +149,7 @@
   <table>
     <thead>
       <tr>
-        <th class="rank">#</th>
+        <th class="rank" title="综合分全榜名次，不随搜索/排序变化">排名</th>
         <th data-key="name">店名</th>
         <th data-key="cost">人均</th>
         <th data-key="rating">高德评分</th>
@@ -184,6 +184,20 @@
   }
   function saveMyRatings() {
     try { localStorage.setItem("food_ratings", JSON.stringify(state.myRatings)); } catch (e) {}
+  }
+  function loadPrefs() {
+    try { return JSON.parse(localStorage.getItem("food_prefs") || "{}"); }
+    catch (e) { return {}; }
+  }
+  function savePrefs() {
+    try {
+      localStorage.setItem("food_prefs", JSON.stringify({
+        wRating: state.wRating, wCost: state.wCost, wDist: state.wDist, wDelivery: state.wDelivery,
+        useDelivery: state.useDelivery, excludeChains: state.excludeChains,
+        excludeCanteens: state.excludeCanteens, excludeDark: state.excludeDark,
+        foodType: state.foodType, originKey: state.originKey
+      }));
+    } catch (e) {}
   }
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -248,10 +262,19 @@
   }
 
   function render() {
-    var list = RESTAURANTS.filter(function (r) {
+    // 先算全榜：勾选过滤（连锁/食堂/纯外卖）后的全部店按综合分定名次
+    // 搜索和品类筛选只缩小显示范围，不改变名次含义
+    var base = RESTAURANTS.filter(function (r) {
       if (state.excludeChains && r.is_chain) return false;
       if (state.excludeCanteens && r.is_canteen) return false;
       if (state.excludeDark && r.is_delivery_only) return false;
+      return true;
+    });
+    base.forEach(function (r) { r._score = finalScore(r); });
+    base.slice().sort(function (a, b) { return b._score - a._score; })
+      .forEach(function (r, i) { r._rank = i + 1; });
+
+    var list = base.filter(function (r) {
       if (state.foodType !== "all" && r.type !== state.foodType) return false;
       if (state.query) {
         var q = state.query.toLowerCase();
@@ -259,7 +282,6 @@
       }
       return true;
     });
-    list.forEach(function (r) { r._score = finalScore(r); });
     var key = state.sortKey;
     list.sort(function (a, b) {
       var av = key === "score" ? a._score : (key === "distance" ? a._dist : a[key]);
@@ -271,7 +293,7 @@
     var html = "";
     list.forEach(function (r, i) {
       html += "<tr>" +
-        '<td class="rank">' + (i + 1) + "</td>" +
+        '<td class="rank" title="综合分全榜名次，不随搜索/排序变化">' + r._rank + "</td>" +
         "<td><div>" + escapeHtml(r.name) +
         (r.is_canteen ? '<span class="b-canteen badge">校内食堂</span>' : "") +
         (r.is_delivery_only ? '<span class="b-dark badge">纯外卖</span>' : "") +
@@ -312,7 +334,7 @@
   function bindRange(id, key) {
     document.getElementById(id).addEventListener("input", function (e) {
       state[key] = Number(e.target.value);
-      updatePcts(); render();
+      updatePcts(); render(); savePrefs();
     });
   }
   bindRange("wRating", "wRating");
@@ -321,16 +343,16 @@
   bindRange("wDelivery", "wDelivery");
 
   document.getElementById("useDelivery").addEventListener("change", function (e) {
-    state.useDelivery = e.target.checked; updatePcts(); render();
+    state.useDelivery = e.target.checked; updatePcts(); render(); savePrefs();
   });
   document.getElementById("excludeChains").addEventListener("change", function (e) {
-    state.excludeChains = e.target.checked; render();
+    state.excludeChains = e.target.checked; render(); savePrefs();
   });
   document.getElementById("excludeCanteens").addEventListener("change", function (e) {
-    state.excludeCanteens = e.target.checked; render();
+    state.excludeCanteens = e.target.checked; render(); savePrefs();
   });
   document.getElementById("excludeDark").addEventListener("change", function (e) {
-    state.excludeDark = e.target.checked; render();
+    state.excludeDark = e.target.checked; render(); savePrefs();
   });
 
   // 星级打分：点星给分，再点同一颗星取消
@@ -381,7 +403,7 @@
       document.getElementById("wCost").value = p.wCost;
       document.getElementById("wDist").value = p.wDist;
       document.getElementById("wDelivery").value = p.wDelivery;
-      updatePcts(); render();
+      updatePcts(); render(); savePrefs();
     });
   });
 
@@ -391,7 +413,7 @@
       Array.prototype.forEach.call(document.querySelectorAll(".presets button[data-type]"), function (b) {
         b.classList.toggle("active", b === btn);
       });
-      render();
+      render(); savePrefs();
     });
   });
 
@@ -413,11 +435,31 @@
     opt.value = k; opt.textContent = k;
     sel.appendChild(opt);
   });
-  state.originKey = Object.keys(DORMS)[0];
+
+  // 恢复上次的面板设置（权重/勾选/出发点/品类），让每次打开都一样
+  var prefs = loadPrefs();
   state.myRatings = loadMyRatings();
+  state.originKey = (prefs.originKey && DORMS[prefs.originKey]) ? prefs.originKey : Object.keys(DORMS)[0];
+  ["wRating", "wCost", "wDist", "wDelivery", "useDelivery", "excludeChains",
+   "excludeCanteens", "excludeDark", "foodType"].forEach(function (k) {
+    if (prefs[k] !== undefined) state[k] = prefs[k];
+  });
+  document.getElementById("wRating").value = state.wRating;
+  document.getElementById("wCost").value = state.wCost;
+  document.getElementById("wDist").value = state.wDist;
+  document.getElementById("wDelivery").value = state.wDelivery;
+  document.getElementById("useDelivery").checked = state.useDelivery;
+  document.getElementById("excludeChains").checked = state.excludeChains;
+  document.getElementById("excludeCanteens").checked = state.excludeCanteens;
+  document.getElementById("excludeDark").checked = state.excludeDark;
+  sel.value = state.originKey;
+  Array.prototype.forEach.call(document.querySelectorAll(".presets button[data-type]"), function (b) {
+    b.classList.toggle("active", b.getAttribute("data-type") === state.foodType);
+  });
+
   sel.addEventListener("change", function (e) {
     state.originKey = e.target.value;
-    render();
+    render(); savePrefs();
   });
 
   // "返回"键：从外部页面/分享链接进来就回上一页，否则回到顶部筛选区

@@ -29,6 +29,8 @@ const origin = { lng: o[0], lat: o[1] };
 console.log("DORMS:", Object.keys(DORMS).join(" / "));
 console.log("rows:", RESTAURANTS.length);
 const tao = RESTAURANTS.find((x) => x.name.includes("涛哥"));
-console.log(tao.name, "crowd=", tao.crowd, finalScore(tao, origin).toFixed(3), "(Python 无问卷时: 0.784)");
-const o1 = DORMS["一期宿舍"].split(",").map(Number);
-console.log("从一期宿舍出发:", finalScore(tao, { lng: o1[0], lat: o1[1] }).toFixed(3), "(距离不同, 分数应不同)");
+if (tao) {
+  console.log(tao.name, "crowd=", tao.crowd, finalScore(tao, origin).toFixed(3), "(Python 同口径见 food_rank.md)");
+  const o1 = DORMS["一期宿舍"].split(",").map(Number);
+  console.log("从一期宿舍出发:", finalScore(tao, { lng: o1[0], lat: o1[1] }).toFixed(3), "(距离不同, 分数应不同)");
+}
