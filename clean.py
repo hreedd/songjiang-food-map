@@ -132,19 +132,19 @@ def taste_score(rating: float, crowd: float) -> float:
     return sum(parts) / len(parts) if parts else 0.4
 
 
-def grade_of(s: float) -> str:
-    """综合分 → 等级分档（与 index.html 的 gradeOf 保持一致）"""
-    if s >= 0.80:
+def grade_of_pct(p: float) -> str:
+    """等级按全榜比例划分（p = 名次/总数，与 index.html 的 gradeOfPct 一致）"""
+    if p <= 0.05:
         return "S"
-    if s >= 0.775:
+    if p <= 0.15:
         return "A+"
-    if s >= 0.75:
+    if p <= 0.30:
         return "A"
-    if s >= 0.70:
+    if p <= 0.50:
         return "B+"
-    if s >= 0.65:
+    if p <= 0.70:
         return "B"
-    if s >= 0.55:
+    if p <= 0.85:
         return "C"
     return "D"
 
@@ -260,13 +260,14 @@ def main() -> None:
         "| 排名 | 店名 | 人均 | 评分 | 距离(米) | 外卖 | 校内 | 纯外卖 | 等级 |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
+    n_ranked = len(ranked)
     for i, r in top.iterrows():
         cost = f"{r['cost']:.0f}" if r["cost"] > 0 else "—"
         rating = f"{r['rating']:.1f}" if r["rating"] > 0 else "—"
         canteen = "食堂" if r["is_canteen"] else "—"
         dark = "是" if r["is_delivery_only"] else "—"
         lines.append(
-            f"| {i+1} | {r['name']} | {cost} | {rating} | {r['distance_m']} | {r['delivery_label']} | {canteen} | {dark} | {grade_of(r['score'])} |"
+            f"| {i+1} | {r['name']} | {cost} | {rating} | {r['distance_m']} | {r['delivery_label']} | {canteen} | {dark} | {grade_of_pct((i+1)/n_ranked)} |"
         )
     (CLEAN_DIR / "food_rank.md").write_text("\n".join(lines), encoding="utf-8")
 

@@ -168,7 +168,7 @@
         <th>我的评分</th>
         <th data-key="distance">距离</th>
         <th data-key="delivery">外卖</th>
-        <th data-key="score" title="按精确综合分排序，等级只是显示分档">等级</th>
+        <th data-key="score" title="等级按全榜比例划分（S=前5%）；点击按精确分排序">等级</th>
         <th>跳转</th>
       </tr>
     </thead>
@@ -272,19 +272,19 @@
     return html + "</span>";
   }
 
-  // 综合分 → 等级（分档线见 README；同档内先后不影响观感）
-  function gradeOf(s) {
-    if (s >= 0.80) return "S";
-    if (s >= 0.775) return "A+";
-    if (s >= 0.75) return "A";
-    if (s >= 0.70) return "B+";
-    if (s >= 0.65) return "B";
-    if (s >= 0.55) return "C";
+  // 等级按全榜比例划分（名次百分位），数据量变化不改等级含金量
+  function gradeOfPct(p) {
+    if (p <= 0.05) return "S";
+    if (p <= 0.15) return "A+";
+    if (p <= 0.30) return "A";
+    if (p <= 0.50) return "B+";
+    if (p <= 0.70) return "B";
+    if (p <= 0.85) return "C";
     return "D";
   }
-  function gradeBadge(s) {
-    var g = gradeOf(s);
-    return '<span class="grade g-' + g.replace("+", "p") + '" title="综合分 ' + s.toFixed(3) + '">' + g + "</span>";
+  function gradeBadge(r) {
+    return '<span class="grade g-' + r._grade.replace("+", "p") +
+      '" title="综合分 ' + r._score.toFixed(3) + " · 全榜第 " + r._rank + ' 名">' + r._grade + "</span>";
   }
 
   function render() {
@@ -297,8 +297,12 @@
       return true;
     });
     base.forEach(function (r) { r._score = finalScore(r); });
-    base.slice().sort(function (a, b) { return b._score - a._score; })
-      .forEach(function (r, i) { r._rank = i + 1; });
+    var sorted = base.slice().sort(function (a, b) { return b._score - a._score; });
+    var n = sorted.length;
+    sorted.forEach(function (r, i) {
+      r._rank = i + 1;
+      r._grade = gradeOfPct((i + 1) / n);
+    });
 
     var list = base.filter(function (r) {
       if (state.foodType !== "all" && r.type !== state.foodType) return false;
@@ -331,7 +335,7 @@
         "<td>" + starWidget(r.name) + "</td>" +
         '<td class="num">' + r._dist + " m</td>" +
         "<td>" + deliveryBadge(r.delivery) + "</td>" +
-        "<td>" + gradeBadge(r._score) + "</td>" +
+        "<td>" + gradeBadge(r) + "</td>" +
         "<td>" + jumpLinks(r) + "</td>" +
         "</tr>";
     });
