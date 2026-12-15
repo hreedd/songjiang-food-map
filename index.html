@@ -67,9 +67,13 @@
   .g-S { background: #fef3c7; color: #b45309; }
   .g-Ap { background: #dcfce7; color: #15803d; }
   .g-A { background: #d1fae5; color: #047857; }
+  .g-Am { background: #ecfdf5; color: #065f46; }
   .g-Bp { background: #dbeafe; color: #1d4ed8; }
   .g-B { background: #e0e7ff; color: #4338ca; }
+  .g-Bm { background: #eef2ff; color: #4f46e5; }
+  .g-Cp { background: #f9fafb; color: #4b5563; }
   .g-C { background: #f3f4f6; color: #6b7280; }
+  .g-Cm { background: #f9fafb; color: #9ca3af; }
   .g-D { background: #fee2e2; color: #b91c1c; }
   .btn-export {
     padding: 6px 12px; font-size: 13px; border: 1px solid var(--border);
@@ -168,7 +172,7 @@
         <th>我的评分</th>
         <th data-key="distance">距离</th>
         <th data-key="delivery">外卖</th>
-        <th data-key="score" title="等级按全榜比例划分（S=前5%）；点击按精确分排序">等级</th>
+        <th data-key="score" title="11 档比例分档（S=前3%）；点击按精确分排序">等级</th>
         <th>跳转</th>
       </tr>
     </thead>
@@ -274,17 +278,22 @@
 
   // 等级按全榜比例划分（名次百分位），数据量变化不改等级含金量
   function gradeOfPct(p) {
-    if (p <= 0.05) return "S";
-    if (p <= 0.15) return "A+";
-    if (p <= 0.30) return "A";
-    if (p <= 0.50) return "B+";
-    if (p <= 0.70) return "B";
-    if (p <= 0.85) return "C";
+    if (p <= 0.03) return "S";
+    if (p <= 0.08) return "A+";
+    if (p <= 0.14) return "A";
+    if (p <= 0.22) return "A-";
+    if (p <= 0.32) return "B+";
+    if (p <= 0.44) return "B";
+    if (p <= 0.57) return "B-";
+    if (p <= 0.70) return "C+";
+    if (p <= 0.82) return "C";
+    if (p <= 0.92) return "C-";
     return "D";
   }
   function gradeBadge(r) {
-    return '<span class="grade g-' + r._grade.replace("+", "p") +
-      '" title="综合分 ' + r._score.toFixed(3) + " · 全榜第 " + r._rank + ' 名">' + r._grade + "</span>";
+    var pct = Math.round(r._rank / r._total * 1000) / 10;
+    return '<span class="grade g-' + r._grade.replace("+", "p").replace("-", "m") +
+      '" title="综合分 ' + r._score.toFixed(3) + " · 全榜第 " + r._rank + " 名（前 " + pct + '%）">' + r._grade + "</span>";
   }
 
   function render() {
@@ -301,6 +310,7 @@
     var n = sorted.length;
     sorted.forEach(function (r, i) {
       r._rank = i + 1;
+      r._total = n;
       r._grade = gradeOfPct((i + 1) / n);
     });
 

@@ -134,18 +134,26 @@ def taste_score(rating: float, crowd: float) -> float:
 
 def grade_of_pct(p: float) -> str:
     """等级按全榜比例划分（p = 名次/总数，与 index.html 的 gradeOfPct 一致）"""
-    if p <= 0.05:
+    if p <= 0.03:
         return "S"
-    if p <= 0.15:
+    if p <= 0.08:
         return "A+"
-    if p <= 0.30:
+    if p <= 0.14:
         return "A"
-    if p <= 0.50:
+    if p <= 0.22:
+        return "A-"
+    if p <= 0.32:
         return "B+"
-    if p <= 0.70:
+    if p <= 0.44:
         return "B"
-    if p <= 0.85:
+    if p <= 0.57:
+        return "B-"
+    if p <= 0.70:
+        return "C+"
+    if p <= 0.82:
         return "C"
+    if p <= 0.92:
+        return "C-"
     return "D"
 
 
