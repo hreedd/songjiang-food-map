@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>松江大学城美食推荐</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1f2329; --muted: #6b7280;
+    --accent: #2563eb; --accent-soft: #dbeafe; --border: #e5e7eb;
+    --good: #16a34a; --bad: #dc2626; --mid: #d97706;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+  header h1 { margin: 0 0 4px; font-size: 24px; }
+  header p { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px 18px; margin-bottom: 16px;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+  .row + .row { margin-top: 14px; }
+  label.check { display: flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; user-select: none; }
+  input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); }
+  input[type="search"] {
+    flex: 1; min-width: 180px; padding: 8px 12px; font-size: 14px;
+    border: 1px solid var(--border); border-radius: 8px; outline: none;
+  }
+  input[type="search"]:focus { border-color: var(--accent); }
+  .weights { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 18px; width: 100%; }
+  .w-item { font-size: 13px; }
+  .w-item .lbl { display: flex; justify-content: space-between; margin-bottom: 2px; }
+  .w-item .pct { color: var(--accent); font-weight: 600; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .presets button {
+    padding: 6px 12px; font-size: 13px; border: 1px solid var(--border);
+    background: #fff; border-radius: 999px; cursor: pointer;
+  }
+  .presets button:hover { border-color: var(--accent); color: var(--accent); }
+  .presets button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .jump a {
+    display: inline-block; padding: 2px 8px; margin-right: 4px; font-size: 12px;
+    border: 1px solid var(--border); border-radius: 6px; color: var(--accent);
+    text-decoration: none; white-space: nowrap;
+  }
+  .jump a:hover { background: var(--accent-soft); }
+  .backtop {
+    position: fixed; right: 20px; bottom: 24px; z-index: 50;
+    padding: 10px 16px; font-size: 14px; border: none; border-radius: 999px;
+    background: var(--accent); color: #fff; cursor: pointer;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+  }
+  .backtop:hover { filter: brightness(1.1); }
+  .starbar { cursor: pointer; white-space: nowrap; user-select: none; }
+  .star { color: #d1d5db; font-size: 15px; }
+  .star:hover { color: #fbbf24; }
+  .star.on { color: #f59e0b; }
+  .btn-export {
+    padding: 6px 12px; font-size: 13px; border: 1px solid var(--border);
+    background: #fff; border-radius: 999px; cursor: pointer;
+  }
+  .btn-export:hover { border-color: var(--accent); color: var(--accent); }
+  .count { color: var(--muted); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 12px; overflow: hidden; }
+  thead th {
+    position: sticky; top: 0; background: #f0f2f5; font-size: 13px; color: var(--muted);
+    text-align: left; padding: 10px 12px; cursor: pointer; user-select: none; white-space: nowrap;
+  }
+  thead th:hover { color: var(--accent); }
+  tbody td { padding: 10px 12px; border-top: 1px solid var(--border); font-size: 14px; }
+  tbody tr:hover { background: #f8fafc; }
+  .rank { color: var(--muted); width: 40px; }
+  .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .badge {
+    display: inline-block; padding: 1px 8px; border-radius: 999px;
+    font-size: 12px; white-space: nowrap;
+  }
+  .b-yes { background: #dcfce7; color: var(--good); }
+  .b-no { background: #fee2e2; color: var(--bad); }
+  .b-unk { background: #fef3c7; color: var(--mid); }
+  .b-chain { background: var(--accent-soft); color: var(--accent); margin-left: 6px; font-size: 11px; }
+  .b-canteen { background: #ffedd5; color: #c2410c; margin-left: 6px; font-size: 11px; }
+  .b-dark { background: #ede9fe; color: #6d28d9; margin-left: 6px; font-size: 11px; }
+  .addr { color: var(--muted); font-size: 12px; }
+  .empty { text-align: center; color: var(--muted); padding: 32px 0; }
+  @media (max-width: 640px) {
+    .addr { display: none; }
+    tbody td, thead th { padding: 8px 6px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>松江大学城美食推荐</h1>
+    <p>拖动权重、勾选因素，榜单实时重算。数据来源：高德地图 POI，共 <span id="total">0</span> 家店。更新数据：双击项目里的「更新数据.bat」。</p>
+  </header>
+
+  <div class="card">
+    <div class="row">
+      <label class="check" style="gap:8px">出发点：
+        <select id="origin" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:14px"></select>
+      </label>
+      <label class="check"><input type="checkbox" id="useDelivery" checked> 考虑外卖因素</label>
+      <label class="check"><input type="checkbox" id="excludeChains" checked> 剔除连锁品牌</label>
+      <label class="check"><input type="checkbox" id="excludeCanteens" checked> 剔除校内食堂（可能需本校餐卡）</label>
+      <label class="check"><input type="checkbox" id="excludeDark"> 剔除纯外卖店（无堂食）</label>
+      <input type="search" id="search" placeholder="搜索店名或地址…">
+    </div>
+    <div class="row">
+      <div class="presets row" style="gap:8px">
+        <span class="count">快捷预设：</span>
+        <button data-preset="balanced">均衡</button>
+        <button data-preset="taste">口味优先</button>
+        <button data-preset="cheap">性价比</button>
+        <button data-preset="near">走路五分钟</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="presets row" style="gap:8px">
+        <span class="count">品类：</span>
+        <button data-type="all" class="active">全部</button>
+        <button data-type="饭">饭</button>
+        <button data-type="饮料">饮料</button>
+        <button data-type="早饭">早饭</button>
+        <button class="btn-export" id="exportRatings" style="margin-left:12px">导出我的评分</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="weights">
+        <div class="w-item"><div class="lbl"><span>口味</span><span class="pct" id="pctRating">40%</span></div>
+          <input type="range" id="wRating" min="0" max="10" value="4"></div>
+        <div class="w-item"><div class="lbl"><span>价格</span><span class="pct" id="pctCost">20%</span></div>
+          <input type="range" id="wCost" min="0" max="10" value="2"></div>
+        <div class="w-item"><div class="lbl"><span>距离</span><span class="pct" id="pctDist">30%</span></div>
+          <input type="range" id="wDist" min="0" max="10" value="3"></div>
+        <div class="w-item"><div class="lbl"><span>外卖</span><span class="pct" id="pctDelivery">10%</span></div>
+          <input type="range" id="wDelivery" min="0" max="10" value="1"></div>
+      </div>
+    </div>
+    <div class="row"><span class="count" id="resultCount"></span></div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th class="rank">#</th>
+        <th data-key="name">店名</th>
+        <th data-key="cost">人均</th>
+        <th data-key="rating">高德评分</th>
+        <th>同学评分</th>
+        <th>我的评分</th>
+        <th data-key="distance">距离</th>
+        <th data-key="delivery">外卖</th>
+        <th data-key="score">综合分</th>
+        <th>跳转</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+
+<button class="backtop" id="backtop" title="从高德/美团回来后点这里">返回</button>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  var COST_MIN = 15, COST_MAX = 80, DIST_MAX = 2000;
+  var state = {
+    wRating: 4, wCost: 2, wDist: 3, wDelivery: 1,
+    useDelivery: true, excludeChains: true, excludeCanteens: true, excludeDark: false, query: "",
+    foodType: "all", sortKey: "score", sortDir: -1, originKey: null,
+    myRatings: {}
+  };
+
+  function loadMyRatings() {
+    try { return JSON.parse(localStorage.getItem("food_ratings") || "{}"); }
+    catch (e) { return {}; }
+  }
+  function saveMyRatings() {
+    try { localStorage.setItem("food_ratings", JSON.stringify(state.myRatings)); } catch (e) {}
+  }
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  function haversine(lng1, lat1, lng2, lat2) {
+    var R = 6371000, p1 = lat1 * Math.PI / 180, p2 = lat2 * Math.PI / 180;
+    var dp = (lat2 - lat1) * Math.PI / 180, dl = (lng2 - lng1) * Math.PI / 180;
+    var a = Math.sin(dp / 2) * Math.sin(dp / 2) +
+      Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
+    return 2 * R * Math.asin(Math.sqrt(a));
+  }
+
+  function originPoint() {
+    var parts = (DORMS[state.originKey] || "").split(",");
+    return { lng: parseFloat(parts[0]), lat: parseFloat(parts[1]) };
+  }
+
+  function scoresOf(r) {
+    // 口味：高德评分、同学问卷、我的打分，三方等权融合，缺谁用谁
+    var parts = [];
+    if (r.rating > 0) parts.push(r.rating / 5);
+    if (r.crowd > 0) parts.push(r.crowd / 5);
+    var mine = state.myRatings[r.name] || 0;
+    if (mine > 0) parts.push(mine / 5);
+    var rating = parts.length ? parts.reduce(function (a, b) { return a + b; }, 0) / parts.length : 0.4;
+    var cost = r.cost <= 0 ? 0.5 : clamp((COST_MAX - r.cost) / (COST_MAX - COST_MIN), 0, 1);
+    var o = originPoint();
+    r._dist = Math.round(haversine(o.lng, o.lat, r.lng, r.lat));
+    var dist = Math.max(0, 1 - r._dist / DIST_MAX);
+    return { rating: rating, cost: cost, dist: dist, delivery: r.delivery };
+  }
+
+  function finalScore(r) {
+    var s = scoresOf(r);
+    var wR = state.wRating, wC = state.wCost, wD = state.wDist, wE = state.useDelivery ? state.wDelivery : 0;
+    var sum = wR + wC + wD + wE;
+    if (sum <= 0) return 0;
+    return (wR * s.rating + wC * s.cost + wD * s.dist + wE * s.delivery) / sum;
+  }
+
+  function deliveryBadge(v) {
+    if (v >= 1) return '<span class="badge b-yes">能</span>';
+    if (v <= 0) return '<span class="badge b-no">不能</span>';
+    return '<span class="badge b-unk">未知</span>';
+  }
+
+  function jumpLinks(r) {
+    var amap = "https://uri.amap.com/marker?position=" + r.lng + "," + r.lat +
+      "&name=" + encodeURIComponent(r.name) + "&callnative=1";
+    var meituan = "https://www.meituan.com/s/" + encodeURIComponent(r.name);
+    return '<div class="jump"><a href="' + amap + '" target="_blank" rel="noopener">高德</a>' +
+      '<a href="' + meituan + '" target="_blank" rel="noopener">美团</a></div>';
+  }
+
+  function starWidget(name) {
+    var cur = state.myRatings[name] || 0;
+    var html = '<span class="starbar" data-name="' + escapeHtml(name) + '" title="点击打分，再点同星可取消">';
+    for (var i = 1; i <= 5; i++) {
+      html += '<span class="star' + (i <= cur ? " on" : "") + '" data-v="' + i + '">★</span>';
+    }
+    return html + "</span>";
+  }
+
+  function render() {
+    var list = RESTAURANTS.filter(function (r) {
+      if (state.excludeChains && r.is_chain) return false;
+      if (state.excludeCanteens && r.is_canteen) return false;
+      if (state.excludeDark && r.is_delivery_only) return false;
+      if (state.foodType !== "all" && r.type !== state.foodType) return false;
+      if (state.query) {
+        var q = state.query.toLowerCase();
+        if (r.name.toLowerCase().indexOf(q) < 0 && (r.address || "").toLowerCase().indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+    list.forEach(function (r) { r._score = finalScore(r); });
+    var key = state.sortKey;
+    list.sort(function (a, b) {
+      var av = key === "score" ? a._score : (key === "distance" ? a._dist : a[key]);
+      var bv = key === "score" ? b._score : (key === "distance" ? b._dist : b[key]);
+      if (typeof av === "string") return av.localeCompare(bv, "zh") * state.sortDir;
+      return (av - bv) * state.sortDir;
+    });
+
+    var html = "";
+    list.forEach(function (r, i) {
+      html += "<tr>" +
+        '<td class="rank">' + (i + 1) + "</td>" +
+        "<td><div>" + escapeHtml(r.name) +
+        (r.is_canteen ? '<span class="b-canteen badge">校内食堂</span>' : "") +
+        (r.is_delivery_only ? '<span class="b-dark badge">纯外卖</span>' : "") +
+        (r.is_chain ? '<span class="b-chain badge">连锁</span>' : "") + "</div>" +
+        '<div class="addr">' + escapeHtml(r.address || "") + "</div></td>" +
+        '<td class="num">' + (r.cost > 0 ? r.cost.toFixed(0) : "—") + "</td>" +
+        '<td class="num">' + (r.rating > 0 ? r.rating.toFixed(1) : "—") + "</td>" +
+        '<td class="num">' + (r.crowd > 0 ? r.crowd.toFixed(1) + '<span class="addr"> (' + r.crowd_n + "人)</span>" : "—") + "</td>" +
+        "<td>" + starWidget(r.name) + "</td>" +
+        '<td class="num">' + r._dist + " m</td>" +
+        "<td>" + deliveryBadge(r.delivery) + "</td>" +
+        '<td class="num"><b>' + r._score.toFixed(3) + "</b></td>" +
+        "<td>" + jumpLinks(r) + "</td>" +
+        "</tr>";
+    });
+    document.getElementById("tbody").innerHTML =
+      html || '<tr><td colspan="10" class="empty">没有匹配的店</td></tr>';
+    document.getElementById("resultCount").textContent =
+      "当前显示 " + list.length + " 家（综合分 = 归一化加权，权重自动求和归一）";
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+
+  function updatePcts() {
+    var wR = state.wRating, wC = state.wCost, wD = state.wDist;
+    var wE = state.useDelivery ? state.wDelivery : 0;
+    var sum = wR + wC + wD + wE || 1;
+    document.getElementById("pctRating").textContent = Math.round(wR / sum * 100) + "%";
+    document.getElementById("pctCost").textContent = Math.round(wC / sum * 100) + "%";
+    document.getElementById("pctDist").textContent = Math.round(wD / sum * 100) + "%";
+    document.getElementById("pctDelivery").textContent = Math.round(wE / sum * 100) + "%";
+  }
+
+  function bindRange(id, key) {
+    document.getElementById(id).addEventListener("input", function (e) {
+      state[key] = Number(e.target.value);
+      updatePcts(); render();
+    });
+  }
+  bindRange("wRating", "wRating");
+  bindRange("wCost", "wCost");
+  bindRange("wDist", "wDist");
+  bindRange("wDelivery", "wDelivery");
+
+  document.getElementById("useDelivery").addEventListener("change", function (e) {
+    state.useDelivery = e.target.checked; updatePcts(); render();
+  });
+  document.getElementById("excludeChains").addEventListener("change", function (e) {
+    state.excludeChains = e.target.checked; render();
+  });
+  document.getElementById("excludeCanteens").addEventListener("change", function (e) {
+    state.excludeCanteens = e.target.checked; render();
+  });
+  document.getElementById("excludeDark").addEventListener("change", function (e) {
+    state.excludeDark = e.target.checked; render();
+  });
+
+  // 星级打分：点星给分，再点同一颗星取消
+  document.getElementById("tbody").addEventListener("click", function (e) {
+    var star = e.target.closest ? e.target.closest(".star") : null;
+    if (!star) return;
+    var bar = star.parentElement;
+    var name = bar.getAttribute("data-name");
+    var v = Number(star.getAttribute("data-v"));
+    state.myRatings[name] = (state.myRatings[name] === v) ? 0 : v;
+    if (!state.myRatings[name]) delete state.myRatings[name];
+    saveMyRatings();
+    render();
+  });
+
+  // 导出我的评分为 survey.csv 兼容格式
+  document.getElementById("exportRatings").addEventListener("click", function () {
+    var names = Object.keys(state.myRatings);
+    if (!names.length) { alert("还没有打过分，先给店点几颗星吧"); return; }
+    var lines = ["name,taste"];
+    names.forEach(function (n) {
+      lines.push('"' + n.replace(/"/g, '""') + '",' + state.myRatings[n]);
+    });
+    var blob = new Blob([("﻿" + lines.join("\n"))], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "survey_我的评分.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+    alert("已导出 " + names.length + " 条评分。\n并入 data/survey.csv 后双击「更新数据.bat」即进正式数据。");
+  });
+  document.getElementById("search").addEventListener("input", function (e) {
+    state.query = e.target.value.trim(); render();
+  });
+
+  var presets = {
+    balanced: { wRating: 4, wCost: 2, wDist: 3, wDelivery: 1 },
+    taste: { wRating: 7, wCost: 1, wDist: 2, wDelivery: 0 },
+    cheap: { wRating: 3, wCost: 5, wDist: 2, wDelivery: 1 },
+    near: { wRating: 3, wCost: 2, wDist: 5, wDelivery: 0 }
+  };
+  Array.prototype.forEach.call(document.querySelectorAll(".presets button[data-preset]"), function (btn) {
+    btn.addEventListener("click", function () {
+      var p = presets[btn.getAttribute("data-preset")];
+      state.wRating = p.wRating; state.wCost = p.wCost;
+      state.wDist = p.wDist; state.wDelivery = p.wDelivery;
+      document.getElementById("wRating").value = p.wRating;
+      document.getElementById("wCost").value = p.wCost;
+      document.getElementById("wDist").value = p.wDist;
+      document.getElementById("wDelivery").value = p.wDelivery;
+      updatePcts(); render();
+    });
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll(".presets button[data-type]"), function (btn) {
+    btn.addEventListener("click", function () {
+      state.foodType = btn.getAttribute("data-type");
+      Array.prototype.forEach.call(document.querySelectorAll(".presets button[data-type]"), function (b) {
+        b.classList.toggle("active", b === btn);
+      });
+      render();
+    });
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll("thead th[data-key]"), function (th) {
+    th.addEventListener("click", function () {
+      var key = th.getAttribute("data-key");
+      if (state.sortKey === key) state.sortDir = -state.sortDir;
+      else { state.sortKey = key; state.sortDir = key === "name" ? 1 : -1; }
+      render();
+    });
+  });
+
+  document.getElementById("total").textContent = RESTAURANTS.length;
+
+  // 出发点下拉（各期宿舍），距离与打分实时按所选点重算
+  var sel = document.getElementById("origin");
+  Object.keys(DORMS).forEach(function (k) {
+    var opt = document.createElement("option");
+    opt.value = k; opt.textContent = k;
+    sel.appendChild(opt);
+  });
+  state.originKey = Object.keys(DORMS)[0];
+  state.myRatings = loadMyRatings();
+  sel.addEventListener("change", function (e) {
+    state.originKey = e.target.value;
+    render();
+  });
+
+  // "返回"键：从外部页面/分享链接进来就回上一页，否则回到顶部筛选区
+  document.getElementById("backtop").addEventListener("click", function () {
+    if (document.referrer && history.length > 1) history.back();
+    else window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  updatePcts();
+  render();
+})();
+</script>
+</body>
+</html>

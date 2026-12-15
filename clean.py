@@ -1,0 +1,293 @@
+"""清洗原始 POI 数据，计算距离与综合得分，输出美食榜单"""
+import json
+import math
+from pathlib import Path
+
+import pandas as pd
+
+from config import (
+    CANTEEN_KEYWORDS,
+    CHAIN_KEYWORDS,
+    COST_BEST,
+    COST_WORST,
+    DELIVERY_ONLY_KEYWORDS,
+    DELIVERY_TYPE_NEGATIVE,
+    DELIVERY_TYPE_POSITIVE,
+    DELIVERY_UNKNOWN,
+    DORMS,
+    EXCLUDE_CANTEENS,
+    EXCLUDE_CHAINS,
+    SCHOOL_LOCATION,
+    TYPE_BREAKFAST,
+    TYPE_DRINK,
+    W_COST,
+    W_DELIVERY,
+    W_DISTANCE,
+    W_RATING,
+)
+
+RAW_DIR = Path("data/raw")
+CLEAN_DIR = Path("data/clean")
+LABELS_FILE = Path("data/labels.csv")
+SURVEY_FILE = Path("data/survey.csv")
+
+
+def haversine(lng1: float, lat1: float, lng2: float, lat2: float) -> float:
+    """两点距离（米）"""
+    r = 6371000.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lng2 - lng1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))
+
+
+def load_raw() -> pd.DataFrame:
+    rows = []
+    for f in sorted(RAW_DIR.glob("*.json")):
+        data = json.loads(f.read_text(encoding="utf-8"))
+        for poi in data.get("pois") or []:
+            loc = poi.get("location", "0,0").split(",")
+            biz = poi.get("biz_ext") or {}
+            try:
+                rating = float(biz.get("rating") or 0)
+            except ValueError:
+                rating = 0.0
+            try:
+                cost = float((biz.get("cost") or "0").replace("元", ""))
+            except ValueError:
+                cost = 0.0
+            rows.append(
+                {
+                    "name": poi.get("name", ""),
+                    "address": poi.get("address", ""),
+                    "category": poi.get("type", ""),
+                    "lng": float(loc[0]),
+                    "lat": float(loc[1]),
+                    "rating": rating,
+                    "cost": cost,
+                }
+            )
+    # 手工补录的店（data/manual.csv，字段同 POI：name,address,category,lng,lat,rating,cost）
+    manual = Path("data/manual.csv")
+    if manual.exists():
+        mdf = pd.read_csv(manual)
+        for _, m in mdf.iterrows():
+            if pd.isna(m.get("name")) or not str(m.get("name")).strip():
+                continue
+            rows.append(
+                {
+                    "name": str(m["name"]),
+                    "address": str(m.get("address", "") or ""),
+                    "category": str(m.get("category", "") or ""),
+                    "lng": float(m.get("lng", 0) or 0),
+                    "lat": float(m.get("lat", 0) or 0),
+                    "rating": float(m.get("rating", 0) or 0),
+                    "cost": float(m.get("cost", 0) or 0),
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def load_labels() -> dict:
+    """人肉标注 data/labels.csv，按列覆盖自动判断。支持列：
+    delivery（1=能外卖 0=不能）、delivery_only（1=纯外卖 0=有堂食）"""
+    if not LABELS_FILE.exists():
+        return {}
+    df = pd.read_csv(LABELS_FILE)
+    out = {}
+    for _, row in df.iterrows():
+        entry = {}
+        for col in ("delivery", "delivery_only"):
+            if col in df.columns and pd.notna(row.get(col)):
+                entry[col] = float(row[col])
+        out[row["name"]] = entry
+    return out
+
+
+def load_survey() -> dict:
+    """问卷数据 data/survey.csv（列：name,taste，taste 1-5 分，同店多行=多个受访者）
+    聚合为 {店名: (平均分, 人数)}，在打分时与高德评分各占一半"""
+    if not SURVEY_FILE.exists():
+        return {}
+    df = pd.read_csv(SURVEY_FILE)
+    if "name" not in df.columns or "taste" not in df.columns:
+        return {}
+    df = df.dropna(subset=["name", "taste"])
+    out = {}
+    for name, grp in df.groupby("name"):
+        out[name] = (float(grp["taste"].mean()), len(grp))
+    return out
+
+
+def taste_score(rating: float, crowd: float) -> float:
+    """口味分：高德评分与同学问卷分的等权融合，缺谁用谁，都缺给中性分"""
+    parts = []
+    if rating > 0:
+        parts.append(rating / 5.0)
+    if crowd > 0:
+        parts.append(crowd / 5.0)
+    return sum(parts) / len(parts) if parts else 0.4
+
+
+def classify_delivery(name: str, category: str, labels: dict) -> float:
+    lab = labels.get(name) or {}
+    if "delivery" in lab:
+        return lab["delivery"]
+    cat = category or ""
+    if any(k in cat for k in DELIVERY_TYPE_NEGATIVE):
+        return 0.0
+    if any(k in cat for k in DELIVERY_TYPE_POSITIVE):
+        return 1.0
+    return DELIVERY_UNKNOWN
+
+
+def classify_delivery_only(name: str, address: str, labels: dict) -> bool:
+    """无堂食判定（两档信号 + 人工覆盖）：
+    强信号：店名/地址明说"共享厨房/外卖工场/外卖"等 → 确定无堂食
+    弱信号：地址是"XX室"式小隔间 → 疑似档口（可能有少量座位），打标供复核
+    美食广场/美食城的档口一般有共享座位，不算纯外卖"""
+    lab = labels.get(name) or {}
+    if "delivery_only" in lab:
+        return lab["delivery_only"] >= 1
+    text = (name or "") + " " + (address or "")
+    if any(k in text for k in DELIVERY_ONLY_KEYWORDS):
+        return True
+    # "底商"= 临街门面，有堂食条件，豁免弱信号规则
+    if "底商" in (address or ""):
+        return False
+    return "室" in (address or "")
+
+
+def classify_type(name: str, category: str) -> str:
+    """品类：早饭 / 饮料 / 饭。先判早饭再判饮料，都命中不了归为饭"""
+    text = (name or "") + " " + (category or "")
+    if any(k in text for k in TYPE_BREAKFAST):
+        return "早饭"
+    if any(k in text for k in TYPE_DRINK):
+        return "饮料"
+    return "饭"
+
+
+def is_canteen(name: str, category: str) -> bool:
+    """校内食堂判定。只看店名：品类字段里全是"××餐厅"，拿它匹配会误伤所有餐馆"""
+    n = name or ""
+    if any(k in n for k in CANTEEN_KEYWORDS):
+        return True
+    # "东华大学第二餐厅"这类：店名含"餐厅"且带学校上下文才算食堂
+    if "餐厅" in n and any(k in n for k in ("大学", "学院", "校区", "学校")):
+        return True
+    return False
+
+
+def score_row(row: pd.Series, school_lng: float, school_lat: float) -> pd.Series:
+    dist = haversine(row["lng"], row["lat"], school_lng, school_lat)
+    rating_score = taste_score(row["rating"], row.get("crowd", 0.0))
+    if row["cost"] <= 0:
+        cost_score = 0.5
+    else:
+        cost_score = max(0.0, min(1.0, (COST_WORST - row["cost"]) / (COST_WORST - COST_BEST)))
+    dist_score = max(0.0, 1.0 - dist / 2000.0)
+    final = (
+        W_RATING * rating_score
+        + W_COST * cost_score
+        + W_DISTANCE * dist_score
+        + W_DELIVERY * row["delivery_score"]
+    )
+    return pd.Series({"distance_m": round(dist), "score": round(final, 3)})
+
+
+def main() -> None:
+    df = load_raw()
+    if df.empty:
+        print("data/raw/ 里没有数据，先运行 fetch_poi.py")
+        return
+
+    labels = load_labels()
+    df["delivery_score"] = df.apply(lambda r: classify_delivery(r["name"], r["category"], labels), axis=1)
+    df["delivery_label"] = df["delivery_score"].map({1.0: "能", 0.0: "不能", DELIVERY_UNKNOWN: "未知"})
+    df["food_type"] = df.apply(lambda r: classify_type(r["name"], r["category"]), axis=1)
+    df["is_delivery_only"] = df.apply(
+        lambda r: classify_delivery_only(r["name"], r["address"], labels), axis=1
+    )
+    survey = load_survey()
+    df["crowd"] = df["name"].map(lambda n: survey.get(n, (0.0, 0))[0])
+    df["crowd_n"] = df["name"].map(lambda n: survey.get(n, (0.0, 0))[1])
+
+    school_lng, school_lat = (float(x) for x in SCHOOL_LOCATION.split(","))
+    # 高德 POI 偶有同名同坐标的重复条目，按 (店名, 经纬度) 去重
+    df = df.drop_duplicates(subset=["name", "lng", "lat"]).reset_index(drop=True)
+    df = df.join(df.apply(lambda r: score_row(r, school_lng, school_lat), axis=1))
+    df["is_chain"] = df["name"].apply(lambda n: any(k in n for k in CHAIN_KEYWORDS))
+    df["is_canteen"] = df.apply(lambda r: is_canteen(r["name"], r["category"]), axis=1)
+    df = df.sort_values("score", ascending=False).reset_index(drop=True)
+
+    CLEAN_DIR.mkdir(parents=True, exist_ok=True)
+    df.to_csv(CLEAN_DIR / "food_table.csv", index=False, encoding="utf-8-sig")
+
+    ranked = df.copy()
+    if EXCLUDE_CHAINS:
+        ranked = ranked[~ranked["is_chain"]]
+    if EXCLUDE_CANTEENS:
+        ranked = ranked[~ranked["is_canteen"]]
+    ranked = ranked.reset_index(drop=True)
+    n_chain = int(df["is_chain"].sum())
+    n_canteen = int(df["is_canteen"].sum())
+    top = ranked.head(20)
+    title = "松江大学城美食榜 Top20（独立小店版）" if EXCLUDE_CHAINS else "松江大学城美食榜 Top20"
+    lines = [
+        f"# {title}",
+        "",
+        "| 排名 | 店名 | 人均 | 评分 | 距离(米) | 外卖 | 校内 | 纯外卖 | 综合分 |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for i, r in top.iterrows():
+        cost = f"{r['cost']:.0f}" if r["cost"] > 0 else "—"
+        rating = f"{r['rating']:.1f}" if r["rating"] > 0 else "—"
+        canteen = "食堂" if r["is_canteen"] else "—"
+        dark = "是" if r["is_delivery_only"] else "—"
+        lines.append(
+            f"| {i+1} | {r['name']} | {cost} | {rating} | {r['distance_m']} | {r['delivery_label']} | {canteen} | {dark} | {r['score']} |"
+        )
+    (CLEAN_DIR / "food_rank.md").write_text("\n".join(lines), encoding="utf-8")
+
+    # 导出网页版数据（data.js，配合 index.html 离线运行）
+    web = [
+        {
+            "name": r["name"],
+            "address": r["address"],
+            "rating": float(r["rating"]),
+            "cost": float(r["cost"]),
+            "distance": int(r["distance_m"]),
+            "lng": float(r["lng"]),
+            "lat": float(r["lat"]),
+            "delivery": float(r["delivery_score"]),
+            "is_chain": bool(r["is_chain"]),
+            "is_canteen": bool(r["is_canteen"]),
+            "is_delivery_only": bool(r["is_delivery_only"]),
+            "type": r["food_type"],
+            "crowd": float(r["crowd"]),
+            "crowd_n": int(r["crowd_n"]),
+        }
+        for _, r in df.iterrows()
+    ]
+    Path("data.js").write_text(
+        "const DORMS = " + json.dumps(DORMS, ensure_ascii=False) + ";\n"
+        "const RESTAURANTS = " + json.dumps(web, ensure_ascii=False) + ";",
+        encoding="utf-8",
+    )
+
+    known = (df["delivery_score"] != DELIVERY_UNKNOWN).sum()
+    parts = []
+    if EXCLUDE_CHAINS:
+        parts.append(f"剔除连锁 {n_chain} 家")
+    if EXCLUDE_CANTEENS:
+        parts.append(f"剔除校内食堂 {n_canteen} 家")
+    scope = ("，".join(parts) + "，") if parts else ""
+    print(f"清洗完成：{len(df)} 家店（{scope}外卖已判定 {known} 家，未知 {len(df)-known} 家）")
+    print("→ data/clean/food_table.csv + food_rank.md + data.js（网页版数据）\n")
+    print("\n".join(lines[:12]))
+
+
+if __name__ == "__main__":
+    main()
