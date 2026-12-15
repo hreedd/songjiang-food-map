@@ -1,6 +1,8 @@
 """清洗原始 POI 数据，计算距离与综合得分，输出美食榜单"""
+import hashlib
 import json
 import math
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -276,6 +278,12 @@ def main() -> None:
         "const RESTAURANTS = " + json.dumps(web, ensure_ascii=False) + ";",
         encoding="utf-8",
     )
+    # 按数据内容给 data.js 打版本戳，避免浏览器缓存让新旧数据/逻辑混搭
+    stamp = hashlib.md5(Path("data.js").read_bytes()).hexdigest()[:8]
+    index = Path("index.html")
+    html = index.read_text(encoding="utf-8")
+    html = re.sub(r'src="data\.js(\?v=[0-9a-f]+)?"', f'src="data.js?v={stamp}"', html)
+    index.write_text(html, encoding="utf-8")
 
     known = (df["delivery_score"] != DELIVERY_UNKNOWN).sum()
     parts = []
