@@ -60,6 +60,17 @@
   .star { color: #d1d5db; font-size: 15px; }
   .star:hover { color: #fbbf24; }
   .star.on { color: #f59e0b; }
+  .grade {
+    display: inline-block; padding: 2px 10px; border-radius: 8px;
+    font-weight: 700; font-size: 13px;
+  }
+  .g-S { background: #fef3c7; color: #b45309; }
+  .g-Ap { background: #dcfce7; color: #15803d; }
+  .g-A { background: #d1fae5; color: #047857; }
+  .g-Bp { background: #dbeafe; color: #1d4ed8; }
+  .g-B { background: #e0e7ff; color: #4338ca; }
+  .g-C { background: #f3f4f6; color: #6b7280; }
+  .g-D { background: #fee2e2; color: #b91c1c; }
   .btn-export {
     padding: 6px 12px; font-size: 13px; border: 1px solid var(--border);
     background: #fff; border-radius: 999px; cursor: pointer;
@@ -157,7 +168,7 @@
         <th>我的评分</th>
         <th data-key="distance">距离</th>
         <th data-key="delivery">外卖</th>
-        <th data-key="score">综合分</th>
+        <th data-key="score" title="按精确综合分排序，等级只是显示分档">等级</th>
         <th>跳转</th>
       </tr>
     </thead>
@@ -261,6 +272,21 @@
     return html + "</span>";
   }
 
+  // 综合分 → 等级（分档线见 README；同档内先后不影响观感）
+  function gradeOf(s) {
+    if (s >= 0.80) return "S";
+    if (s >= 0.775) return "A+";
+    if (s >= 0.75) return "A";
+    if (s >= 0.70) return "B+";
+    if (s >= 0.65) return "B";
+    if (s >= 0.55) return "C";
+    return "D";
+  }
+  function gradeBadge(s) {
+    var g = gradeOf(s);
+    return '<span class="grade g-' + g.replace("+", "p") + '" title="综合分 ' + s.toFixed(3) + '">' + g + "</span>";
+  }
+
   function render() {
     // 先算全榜：勾选过滤（连锁/食堂/纯外卖）后的全部店按综合分定名次
     // 搜索和品类筛选只缩小显示范围，不改变名次含义
@@ -305,7 +331,7 @@
         "<td>" + starWidget(r.name) + "</td>" +
         '<td class="num">' + r._dist + " m</td>" +
         "<td>" + deliveryBadge(r.delivery) + "</td>" +
-        '<td class="num"><b>' + r._score.toFixed(3) + "</b></td>" +
+        "<td>" + gradeBadge(r._score) + "</td>" +
         "<td>" + jumpLinks(r) + "</td>" +
         "</tr>";
     });
