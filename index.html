@@ -127,6 +127,13 @@
     border-top: 1px solid var(--border); padding: 10px 0; font-size: 13px;
   }
   .rev-item .rev-meta { color: var(--muted); font-size: 12px; margin-bottom: 2px; }
+  .feed-pros { color: #15803d; font-size: 13px; margin: 2px 0; }
+  .feed-cons { color: #b91c1c; font-size: 13px; margin: 2px 0; }
+  .feed-item {
+    border-top: 1px solid var(--border); padding: 10px 2px; cursor: pointer;
+  }
+  .feed-item:hover { background: #f8fafc; }
+  .feed-item .fname { font-weight: 600; color: var(--text); }
   .btn-export {
     padding: 6px 12px; font-size: 13px; border: 1px solid var(--border);
     background: #fff; border-radius: 999px; cursor: pointer;
@@ -226,6 +233,15 @@
     <div class="row"><span class="count" id="resultCount"></span></div>
   </div>
 
+  <div class="card" id="feedCard">
+    <div class="row">
+      <span style="font-weight:600">最新评价</span>
+      <span class="count" id="feedCount"></span>
+      <span class="count">点一条看详情 · 点「评价」写你的优缺点</span>
+    </div>
+    <div id="feedList"></div>
+  </div>
+
   <div class="table-scroll">
   <table>
     <thead>
@@ -262,7 +278,7 @@
 
 <button class="backtop" id="backtop" title="从高德/美团回来后点这里">返回</button>
 
-<script src="data.js?v=67be2aaf"></script>
+<script src="data.js?v=05ab5f2b"></script>
 <script>
 (function () {
   var COST_MIN = 15, COST_MAX = 80, DIST_MAX = 2000, SATIETY_BASE = 3;
@@ -363,11 +379,16 @@
   }
 
   function jumpLinks(r) {
-    var amap = "https://uri.amap.com/marker?position=" + r.lng + "," + r.lat +
-      "&name=" + encodeURIComponent(r.name) + "&callnative=1";
+    // 高德优先跳店家详情页（含评价/照片），手工加店没有 POI_ID 时退回地图标记
+    var amap = r.poi_id
+      ? "https://www.amap.com/place/" + r.poi_id
+      : "https://uri.amap.com/marker?position=" + r.lng + "," + r.lat +
+        "&name=" + encodeURIComponent(r.name) + "&callnative=1";
     var meituan = "https://www.meituan.com/s/" + encodeURIComponent(r.name);
-    return '<div class="jump"><a href="' + amap + '" target="_blank" rel="noopener">高德</a>' +
-      '<a href="' + meituan + '" target="_blank" rel="noopener">美团</a></div>';
+    var dianping = "https://www.dianping.com/search/keyword/16/0_" + encodeURIComponent(r.name);
+    return '<div class="jump"><a href="' + amap + '" target="_blank" rel="noopener" title="高德店家页">高德</a>' +
+      '<a href="' + meituan + '" target="_blank" rel="noopener" title="美团">美团</a>' +
+      '<a href="' + dianping + '" target="_blank" rel="noopener" title="大众点评">点评</a></div>';
   }
 
   // 只读星条（行内展示用，不可点击——评分一律走弹窗，防手滑污染）
@@ -421,10 +442,11 @@
   }
 
   function reviewSnippet(r) {
-    var rev = effectiveReview(r);
-    if (!rev || !rev.text) return "";
-    return '<div class="rev-snippet" title="' + escapeHtml(rev.text) + '">「' +
-      escapeHtml(rev.text.length > 12 ? rev.text.slice(0, 12) + "…" : rev.text) + '」</div>';
+    var rev = effectiveReview(r) || {};
+    var t = rev.pros || rev.cons || rev.text || "";
+    if (!t) return "";
+    return '<div class="rev-snippet" title="' + escapeHtml(t) + '">「' +
+      escapeHtml(t.length > 12 ? t.slice(0, 12) + "…" : t) + '」</div>';
   }
 
   function dimStars(dim, val) {
@@ -459,13 +481,16 @@
     body += dimStars("服务", draft.service);
     body += dimStars("性价比", draft.value);
     body += dimStars("饱腹感", draft.satiety);
-    body += '<textarea id="revText" placeholder="写点什么吧：招牌菜、踩雷项、排队情况…">' +
-      escapeHtml(rev.text || "") + "</textarea>";
+    body += '<textarea id="revPros" placeholder="优点：好吃在哪、招牌菜、服务…">' +
+      escapeHtml(rev.pros || "") + "</textarea>";
+    body += '<textarea id="revCons" placeholder="缺点：踩雷点、排队、性价比坑…">' +
+      escapeHtml(rev.cons || "") + "</textarea>";
     body += '<button class="btn-save" id="revSave">保存评分和评价</button>';
     body += '<div class="count" style="margin-top:6px">不保存直接关闭 = 本次修改作废</div>';
-    if (rev.text) {
+    if (rev.pros || rev.cons) {
       body += '<div class="rev-item" style="margin-top:14px"><div class="rev-meta">已保存的评价</div>' +
-        escapeHtml(rev.text) + "</div>";
+        (rev.pros ? '<div class="feed-pros">✓ ' + escapeHtml(rev.pros) + "</div>" : "") +
+        (rev.cons ? '<div class="feed-cons">✗ ' + escapeHtml(rev.cons) + "</div>" : "") + "</div>";
     }
     body += "</div>";
     document.getElementById("modalBody").innerHTML = body;
@@ -488,18 +513,41 @@
       });
     };
     document.getElementById("revSave").addEventListener("click", function () {
-      draft.text = document.getElementById("revText").value.trim();
+      draft.pros = document.getElementById("revPros").value.trim();
+      draft.cons = document.getElementById("revCons").value.trim();
       // 点了保存才一次性写库
       state.myRatings[r.name] = draft.taste;   // 0 = 显式取消，覆盖入库快照
       state.reviews[r.name] = {
         taste: draft.taste, env: draft.env, service: draft.service,
-        value: draft.value, satiety: draft.satiety, text: draft.text, ts: Date.now()
+        value: draft.value, satiety: draft.satiety,
+        pros: draft.pros, cons: draft.cons, ts: Date.now()
       };
       saveMyRatings();
       saveReviews();
       render();
       document.getElementById("modalMask").classList.remove("open");
     });
+  }
+
+  // 最新评价信息流：一店一条（优缺点），点击进评价弹窗
+  function renderFeed() {
+    var items = [];
+    RESTAURANTS.forEach(function (r) {
+      var rev = effectiveReview(r) || {};
+      if (rev.pros || rev.cons) items.push({ r: r, rev: rev });
+    });
+    items.sort(function (a, b) { return (b.rev.ts || 0) - (a.rev.ts || 0); });
+    var html = "";
+    items.slice(0, 30).forEach(function (it) {
+      html += '<div class="feed-item"><span class="namelink fname" data-name="' + escapeHtml(it.r.name) + '">' +
+        escapeHtml(it.r.name) + "</span>" + tasteInline(it.r) +
+        (it.rev.pros ? '<div class="feed-pros">✓ ' + escapeHtml(it.rev.pros) + "</div>" : "") +
+        (it.rev.cons ? '<div class="feed-cons">✗ ' + escapeHtml(it.rev.cons) + "</div>" : "") +
+        "</div>";
+    });
+    document.getElementById("feedList").innerHTML =
+      html || '<div class="count" style="padding:10px 0">还没有评价——点表格里任意店的「评价」，写下第一条优缺点</div>';
+    document.getElementById("feedCount").textContent = items.length ? "共 " + items.length + " 条" : "";
   }
 
   function render() {
@@ -574,6 +622,7 @@
       html || '<tr><td colspan="10" class="empty">没有匹配的店</td></tr>';
     document.getElementById("resultCount").textContent =
       "当前显示 " + list.length + " 家（综合分 = 归一化加权，权重自动求和归一）";
+    renderFeed();
   }
 
   function escapeHtml(s) {
@@ -625,6 +674,10 @@
     var link = t.closest ? (t.closest(".namelink") || t.closest(".btn-review")) : null;
     if (link) openModal(link.getAttribute("data-name"));
   });
+  document.getElementById("feedList").addEventListener("click", function (e) {
+    var link = e.target.closest ? e.target.closest(".namelink") : null;
+    if (link) openModal(link.getAttribute("data-name"));
+  });
 
   // 弹窗关闭：×、点遮罩、Esc
   document.getElementById("modalClose").addEventListener("click", function () {
@@ -639,15 +692,16 @@
 
   // 导出我的评分（含四维与文字评价；0=撤销），配合「网页评分入库.bat」写入数据库
   document.getElementById("exportRatings").addEventListener("click", function () {
-    var lines = ["name,taste,env,service,value,satiety,text"], n = 0;
+    var lines = ["name,taste,env,service,value,satiety,pros,cons"], n = 0;
     RESTAURANTS.forEach(function (r) {
       var v = effectiveMine(r);
       var rev = effectiveReview(r) || {};
       if (v > 0 || state.reviews[r.name] != null || r.mine > 0) {
-        var csvText = String(rev.text || "").replace(/"/g, '""');
+        var p = String(rev.pros || "").replace(/"/g, '""');
+        var c = String(rev.cons || "").replace(/"/g, '""');
         lines.push('"' + r.name.replace(/"/g, '""') + '",' + v + "," +
           (rev.env || 0) + "," + (rev.service || 0) + "," + (rev.value || 0) + "," +
-          (rev.satiety || 0) + ',"' + csvText + '"');
+          (rev.satiety || 0) + ',"' + p + '","' + c + '"');
         n++;
       }
     });

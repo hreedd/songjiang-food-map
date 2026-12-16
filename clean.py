@@ -68,6 +68,7 @@ def load_raw() -> pd.DataFrame:
                     "name": poi.get("name", ""),
                     "address": poi.get("address", ""),
                     "category": poi.get("type", ""),
+                    "poi_id": poi.get("id", ""),
                     "lng": float(loc[0]),
                     "lat": float(loc[1]),
                     "rating": rating,
@@ -86,6 +87,7 @@ def load_raw() -> pd.DataFrame:
                     "name": str(m["name"]),
                     "address": str(m.get("address", "") or ""),
                     "category": str(m.get("category", "") or ""),
+                    "poi_id": "",
                     "lng": float(m.get("lng", 0) or 0),
                     "lat": float(m.get("lat", 0) or 0),
                     "rating": float(m.get("rating", 0) or 0),
@@ -139,13 +141,20 @@ def load_my_ratings() -> dict:
         t = float(r["taste"]) if pd.notna(r.get("taste")) else 0.0
         if t <= 0:
             continue
+
+        def sget(col: str) -> str:
+            v = r.get(col)
+            return str(v) if pd.notna(v) and str(v).strip() and str(v) != "nan" else ""
+
+        pros = sget("pros") or sget("text")  # 旧版 text 列归入优点
         out[str(r["name"])] = {
             "taste": t,
             "env": float(r["env"]) if pd.notna(r.get("env")) else 0,
             "service": float(r["service"]) if pd.notna(r.get("service")) else 0,
             "value": float(r["value"]) if pd.notna(r.get("value")) else 0,
             "satiety": float(r["satiety"]) if pd.notna(r.get("satiety")) else 0,
-            "text": str(r.get("text", "") or "" if pd.notna(r.get("text")) else ""),
+            "pros": pros,
+            "cons": sget("cons"),
         }
     return out
 
@@ -333,6 +342,7 @@ def main() -> None:
             "is_canteen": bool(r["is_canteen"]),
             "is_delivery_only": bool(r["is_delivery_only"]),
             "type": r["food_type"],
+            "poi_id": r["poi_id"] or "",
             "crowd": float(r["crowd"]),
             "crowd_n": int(r["crowd_n"]),
             "mine": float(r["mine"]),

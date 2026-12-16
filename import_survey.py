@@ -192,13 +192,17 @@ def cmd_web(src: Path) -> None:
         old = pd.read_csv(MY_RATINGS_FILE)
         for _, r in old.iterrows():
             if pd.notna(r.get("taste")):
+                def sget0(col):
+                    v = r.get(col)
+                    return str(v) if pd.notna(v) and str(v) != "nan" else ""
                 mine[str(r["name"])] = {
                     "taste": float(r["taste"]),
                     "env": float(r["env"]) if pd.notna(r.get("env")) else 0,
                     "service": float(r["service"]) if pd.notna(r.get("service")) else 0,
                     "value": float(r["value"]) if pd.notna(r.get("value")) else 0,
                     "satiety": float(r["satiety"]) if pd.notna(r.get("satiety")) else 0,
-                    "text": str(r.get("text", "") or "") if pd.notna(r.get("text")) else "",
+                    "pros": sget0("pros") or sget0("text"),
+                    "cons": sget0("cons"),
                 }
     def opt(row, *patterns):
         col = find_col(df, patterns, "")
@@ -235,22 +239,24 @@ def cmd_web(src: Path) -> None:
             n_del += 1
             print(f"  撤销：{canon}")
         else:
+            pros = txt(r, "优点", "pros") or txt(r, "评价", "评语", "text", "comment")
             mine[canon] = {
                 "taste": min(5.0, taste),
                 "env": num(r, "环境", "env"),
                 "service": num(r, "服务", "service"),
                 "value": num(r, "性价比", "value"),
                 "satiety": num(r, "饱腹", "satiety"),
-                "text": txt(r, "评价", "评语", "text", "comment"),
+                "pros": pros,
+                "cons": txt(r, "缺点", "cons"),
             }
             n_up += 1
-            print(f"  入库：{canon} = {taste:g}" + ("（含评价）" if mine[canon]["text"] else ""))
+            print(f"  入库：{canon} = {taste:g}" + ("（含评价）" if mine[canon]["pros"] or mine[canon]["cons"] else ""))
 
     rows = []
     for k, v in mine.items():
         rows.append({"name": k, "taste": v["taste"], "env": v["env"], "service": v["service"],
-                     "value": v["value"], "satiety": v["satiety"], "text": v["text"]})
-    out = pd.DataFrame(rows, columns=["name", "taste", "env", "service", "value", "satiety", "text"])
+                     "value": v["value"], "satiety": v["satiety"], "pros": v["pros"], "cons": v["cons"]})
+    out = pd.DataFrame(rows, columns=["name", "taste", "env", "service", "value", "satiety", "pros", "cons"])
     MY_RATINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
     out.to_csv(MY_RATINGS_FILE, index=False, encoding="utf-8-sig")
     print(f"\n完成：更新 {n_up} 条、撤销 {n_del} 条、跳过 {n_bad} 条 → {MY_RATINGS_FILE}（快照共 {len(mine)} 店）")
