@@ -120,6 +120,7 @@
   }
   .btn-export:hover { border-color: var(--accent); color: var(--accent); }
   .count { color: var(--muted); font-size: 13px; }
+  thead th.sorted-h { color: var(--accent); }
   .table-scroll { overflow-x: auto; border-radius: 12px; }
   table { width: 100%; min-width: 880px; border-collapse: collapse; background: var(--card); border-radius: 12px; overflow: hidden; }
   thead th {
@@ -210,7 +211,7 @@
   <table>
     <thead>
       <tr>
-        <th class="rank" title="综合分全榜名次，不随搜索/排序变化">排名</th>
+        <th class="rank" data-key="rank" title="点击回到默认排序（综合分降序）；名次为全榜名次，不随搜索/排序变化">排名</th>
         <th data-key="name">店名</th>
         <th data-key="cost" class="col-cost">人均</th>
         <th data-key="rating" class="col-rate">高德评分</th>
@@ -640,11 +641,32 @@
     });
   });
 
+  function updateSortHeaders() {
+    Array.prototype.forEach.call(document.querySelectorAll("thead th[data-key]"), function (th) {
+      var key = th.getAttribute("data-key");
+      if (!th.getAttribute("data-label")) th.setAttribute("data-label", th.textContent.trim());
+      var label = th.getAttribute("data-label");
+      if (key !== "rank" && state.sortKey === key) {
+        th.textContent = label + (state.sortDir === -1 ? " ↓" : " ↑");
+        th.classList.add("sorted-h");
+      } else {
+        th.textContent = label;
+        th.classList.remove("sorted-h");
+      }
+    });
+  }
+
   Array.prototype.forEach.call(document.querySelectorAll("thead th[data-key]"), function (th) {
     th.addEventListener("click", function () {
       var key = th.getAttribute("data-key");
-      if (state.sortKey === key) state.sortDir = -state.sortDir;
-      else { state.sortKey = key; state.sortDir = key === "name" ? 1 : -1; }
+      if (key === "rank") {
+        state.sortKey = "score"; state.sortDir = -1;   // 回默认：综合分降序
+      } else if (state.sortKey === key) {
+        state.sortDir = -state.sortDir;
+      } else {
+        state.sortKey = key; state.sortDir = key === "name" ? 1 : -1;
+      }
+      updateSortHeaders();
       render();
     });
   });
@@ -693,6 +715,7 @@
   });
 
   updatePcts();
+  updateSortHeaders();
   render();
 })();
 </script>
