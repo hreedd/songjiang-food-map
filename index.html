@@ -86,6 +86,10 @@
   .g-D { background: #fee2e2; color: #b91c1c; }
   .namelink { cursor: pointer; }
   .namelink:hover { color: var(--accent); text-decoration: underline; }
+  .taste-inline {
+    color: #f59e0b; font-size: 13px; margin-left: 8px; white-space: nowrap;
+  }
+  .taste-inline .taste-val { color: var(--muted); margin-left: 3px; font-size: 12px; }
   .rev-snippet {
     max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     color: var(--muted); font-size: 12px; margin-top: 2px;
@@ -375,6 +379,27 @@
     return html + "</span>";
   }
 
+  // 星形字串（大众习惯的评价视觉）：★★★★☆
+  function starGlyphs(v) {
+    var full = Math.round(v);
+    var s = "";
+    for (var i = 1; i <= 5; i++) s += (i <= full ? "★" : "☆");
+    return s;
+  }
+
+  // 口味评价（融合高德/同学/我的），放店名旁当主角
+  function tasteInline(r) {
+    var parts = [];
+    if (r.rating > 0) parts.push(r.rating / 5);
+    if (r.crowd > 0) parts.push(r.crowd / 5);
+    var mine = effectiveMine(r);
+    if (mine > 0) parts.push(mine / 5);
+    if (!parts.length) return '<span class="taste-inline" title="暂无口味评价">☆☆☆☆☆<span class="taste-val">暂无</span></span>';
+    var val = parts.reduce(function (a, b) { return a + b; }, 0) / parts.length * 5;
+    return '<span class="taste-inline" title="口味评价（高德/同学/我的融合）">' +
+      starGlyphs(val) + '<span class="taste-val">' + val.toFixed(1) + "</span></span>";
+  }
+
   // 等级按全榜比例划分（名次百分位），数据量变化不改等级含金量
   function gradeOfPct(p) {
     if (p <= 0.03) return "S";
@@ -523,6 +548,7 @@
         '<td class="rank" title="综合分全榜名次，不随搜索/排序变化">' + r._rank + "</td>" +
         "<td><div>" +
         '<span class="namelink" data-name="' + escapeHtml(r.name) + '" title="点击打分和评价">' + escapeHtml(r.name) + "</span>" +
+        tasteInline(r) +
         '<span class="mobile-only">' + gradeBadge(r) + "</span>" +
         (r.is_canteen ? '<span class="b-canteen badge">校内食堂</span>' : "") +
         (r.is_delivery_only ? '<span class="b-dark badge">纯外卖</span>' : "") +
@@ -532,8 +558,8 @@
         (r.delivery >= 1 ? "能" : r.delivery <= 0 ? "不能" : "未知") +
         reviewSnippet(r) + "</div></td>" +
         '<td class="num col-cost">' + (r.cost > 0 ? r.cost.toFixed(0) : "—") + "</td>" +
-        '<td class="num col-rate">' + (r.rating > 0 ? r.rating.toFixed(1) : "—") + "</td>" +
-        '<td class="num col-crowd">' + (r.crowd > 0 ? r.crowd.toFixed(1) + '<span class="addr"> (' + r.crowd_n + "人)</span>" : "—") +
+        '<td class="num col-rate">' + (r.rating > 0 ? starGlyphs(r.rating) + " " + r.rating.toFixed(1) : "—") + "</td>" +
+        '<td class="num col-crowd">' + (r.crowd > 0 ? starGlyphs(r.crowd) + " " + r.crowd.toFixed(1) + '<span class="addr"> (' + r.crowd_n + "人)</span>" : "—") +
         reviewSnippet(r) + "</td>" +
         '<td class="col-stars">' + starsDisplay(effectiveMine(r)) +
         '<button class="btn-review" data-name="' + escapeHtml(r.name) + '">' +
