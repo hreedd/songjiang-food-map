@@ -75,6 +75,44 @@
   .g-C { background: #f3f4f6; color: #6b7280; }
   .g-Cm { background: #f9fafb; color: #9ca3af; }
   .g-D { background: #fee2e2; color: #b91c1c; }
+  .namelink { cursor: pointer; }
+  .namelink:hover { color: var(--accent); text-decoration: underline; }
+  .rev-snippet {
+    max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--muted); font-size: 12px; margin-top: 2px;
+  }
+  .modal-mask {
+    display: none; position: fixed; inset: 0; z-index: 100;
+    background: rgba(15, 23, 42, 0.45); align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-mask.open { display: flex; }
+  .modal {
+    background: #fff; border-radius: 14px; width: 100%; max-width: 480px;
+    max-height: 86vh; overflow: auto; padding: 20px 22px;
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .modal-head h3 { margin: 0 0 2px; font-size: 17px; }
+  .modal-close {
+    border: none; background: none; font-size: 22px; line-height: 1;
+    color: var(--muted); cursor: pointer;
+  }
+  .dim-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: 14px; }
+  .dim-row .dim-name { width: 52px; color: var(--muted); }
+  .modal textarea {
+    width: 100%; min-height: 76px; margin-top: 10px; padding: 10px 12px;
+    border: 1px solid var(--border); border-radius: 10px; font-size: 14px;
+    font-family: inherit; resize: vertical; outline: none;
+  }
+  .modal textarea:focus { border-color: var(--accent); }
+  .btn-save {
+    margin-top: 10px; padding: 8px 18px; border: none; border-radius: 999px;
+    background: var(--accent); color: #fff; font-size: 14px; cursor: pointer;
+  }
+  .btn-save:hover { filter: brightness(1.1); }
+  .rev-item {
+    border-top: 1px solid var(--border); padding: 10px 0; font-size: 13px;
+  }
+  .rev-item .rev-meta { color: var(--muted); font-size: 12px; margin-bottom: 2px; }
   .btn-export {
     padding: 6px 12px; font-size: 13px; border: 1px solid var(--border);
     background: #fff; border-radius: 999px; cursor: pointer;
@@ -180,9 +218,22 @@
   </table>
 </div>
 
+<div class="modal-mask" id="modalMask">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h3 id="modalTitle">店名</h3>
+        <div class="addr" id="modalSub"></div>
+      </div>
+      <button class="modal-close" id="modalClose" title="关闭">×</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
 <button class="backtop" id="backtop" title="从高德/美团回来后点这里">返回</button>
 
-<script src="data.js?v=39faa997"></script>
+<script src="data.js?v=61ea537c"></script>
 <script>
 (function () {
   var COST_MIN = 15, COST_MAX = 80, DIST_MAX = 2000;
@@ -190,7 +241,7 @@
     wRating: 4, wCost: 2, wDist: 3, wDelivery: 1,
     useDelivery: true, excludeChains: true, excludeCanteens: true, excludeDark: false, query: "",
     foodType: "all", sortKey: "score", sortDir: -1, originKey: null,
-    myRatings: {}
+    myRatings: {}, reviews: {}
   };
 
   function loadMyRatings() {
@@ -199,6 +250,13 @@
   }
   function saveMyRatings() {
     try { localStorage.setItem("food_ratings", JSON.stringify(state.myRatings)); } catch (e) {}
+  }
+  function loadReviews() {
+    try { return JSON.parse(localStorage.getItem("food_reviews") || "{}"); }
+    catch (e) { return {}; }
+  }
+  function saveReviews() {
+    try { localStorage.setItem("food_reviews", JSON.stringify(state.reviews)); } catch (e) {}
   }
   function loadPrefs() {
     try { return JSON.parse(localStorage.getItem("food_prefs") || "{}"); }
@@ -233,6 +291,10 @@
   function effectiveMine(r) {
     // 个人评分单槽：本地草稿（含显式 0=撤销）优先，否则用入库快照 r.mine，绝不双计
     return state.myRatings[r.name] != null ? state.myRatings[r.name] : (r.mine || 0);
+  }
+  function effectiveReview(r) {
+    // 评价单槽：本地草稿优先，否则用入库快照 r.my_review
+    return state.reviews[r.name] != null ? state.reviews[r.name] : (r.my_review || null);
   }
 
   function scoresOf(r) {
@@ -301,6 +363,85 @@
       '" title="综合分 ' + r._score.toFixed(3) + " · 全榜第 " + r._rank + " 名（前 " + pct + '%）">' + r._grade + "</span>";
   }
 
+  function reviewSnippet(r) {
+    var rev = effectiveReview(r);
+    if (!rev || !rev.text) return "";
+    return '<div class="rev-snippet" title="' + escapeHtml(rev.text) + '">「' +
+      escapeHtml(rev.text.length > 12 ? rev.text.slice(0, 12) + "…" : rev.text) + '」</div>';
+  }
+
+  function dimStars(dim, val) {
+    var html = '<div class="dim-row"><span class="dim-name">' + dim + '</span><span class="starbar" data-dim="' + dim + '">';
+    for (var i = 1; i <= 5; i++) {
+      html += '<span class="star' + (i <= val ? " on" : "") + '" data-v="' + i + '">★</span>';
+    }
+    return html + "</span></div>";
+  }
+
+  function openModal(name) {
+    var r = RESTAURANTS.filter(function (x) { return x.name === name; })[0];
+    if (!r) return;
+    var mine = effectiveMine(r);
+    var rev = effectiveReview(r) || {};
+    document.getElementById("modalTitle").textContent = r.name;
+    document.getElementById("modalSub").textContent =
+      (r.address || "") + " · " + (r.cost > 0 ? "人均 " + r.cost.toFixed(0) : "人均未知") +
+      " · 高德 " + (r.rating > 0 ? r.rating.toFixed(1) : "—") +
+      " · 同学 " + (r.crowd > 0 ? r.crowd.toFixed(1) : "—");
+    var body = '<div style="margin-top:12px">';
+    body += dimStars("口味", mine || 0);
+    body += dimStars("环境", rev.env || 0);
+    body += dimStars("服务", rev.service || 0);
+    body += dimStars("性价比", rev.value || 0);
+    body += '<textarea id="revText" placeholder="写点什么吧：招牌菜、踩雷项、排队情况…">' +
+      escapeHtml(rev.text || "") + "</textarea>";
+    body += '<button class="btn-save" id="revSave">保存评分和评价</button>';
+    if (rev.text) {
+      body += '<div class="rev-item" style="margin-top:14px"><div class="rev-meta">已保存的评价</div>' +
+        escapeHtml(rev.text) + "</div>";
+    }
+    body += "</div>";
+    document.getElementById("modalBody").innerHTML = body;
+    document.getElementById("modalMask").classList.add("open");
+
+    document.getElementById("modalBody").onclick = function (e) {
+      var star = e.target.closest ? e.target.closest(".star") : null;
+      if (!star) return;
+      var dim = star.parentElement.getAttribute("data-dim");
+      var v = Number(star.getAttribute("data-v"));
+      var cur = dim === "口味" ? (mine || 0) : ((rev[dim] || 0));
+      // 星条重绘
+      var bars = document.querySelectorAll("#modalBody .starbar[data-dim]");
+      Array.prototype.forEach.call(bars, function (bar) {
+        if (bar.getAttribute("data-dim") !== dim) return;
+        Array.prototype.forEach.call(bar.children, function (s, i) {
+          s.classList.toggle("on", i + 1 <= (cur === v ? 0 : v));
+        });
+      });
+      if (dim === "口味") {
+        state.myRatings[r.name] = (mine === v) ? 0 : v;
+        saveMyRatings();
+      } else {
+        if (!state.reviews[r.name]) state.reviews[r.name] = { text: rev.text || "" };
+        state.reviews[r.name][dim] = (Number(rev[dim] || 0) === v) ? 0 : v;
+        saveReviews();
+      }
+      render();
+    };
+    document.getElementById("revSave").addEventListener("click", function () {
+      var text = document.getElementById("revText").value.trim();
+      var cur = state.reviews[r.name] || {};
+      cur.text = text;
+      cur.ts = Date.now();
+      // 口味以星级为准一并入库
+      cur.taste = state.myRatings[r.name] != null ? state.myRatings[r.name] : (r.mine || 0);
+      state.reviews[r.name] = cur;
+      saveReviews();
+      render();
+      document.getElementById("modalMask").classList.remove("open");
+    });
+  }
+
   function render() {
     // 先算全榜：勾选过滤（连锁/食堂/纯外卖）后的全部店按综合分定名次
     // 搜索和品类筛选只缩小显示范围，不改变名次含义
@@ -339,14 +480,16 @@
     list.forEach(function (r, i) {
       html += "<tr>" +
         '<td class="rank" title="综合分全榜名次，不随搜索/排序变化">' + r._rank + "</td>" +
-        "<td><div>" + escapeHtml(r.name) +
+        "<td><div>" +
+        '<span class="namelink" data-name="' + escapeHtml(r.name) + '" title="点击打分和评价">' + escapeHtml(r.name) + "</span>" +
         (r.is_canteen ? '<span class="b-canteen badge">校内食堂</span>' : "") +
         (r.is_delivery_only ? '<span class="b-dark badge">纯外卖</span>' : "") +
         (r.is_chain ? '<span class="b-chain badge">连锁</span>' : "") + "</div>" +
         '<div class="addr">' + escapeHtml(r.address || "") + "</div></td>" +
         '<td class="num">' + (r.cost > 0 ? r.cost.toFixed(0) : "—") + "</td>" +
         '<td class="num">' + (r.rating > 0 ? r.rating.toFixed(1) : "—") + "</td>" +
-        '<td class="num">' + (r.crowd > 0 ? r.crowd.toFixed(1) + '<span class="addr"> (' + r.crowd_n + "人)</span>" : "—") + "</td>" +
+        '<td class="num">' + (r.crowd > 0 ? r.crowd.toFixed(1) + '<span class="addr"> (' + r.crowd_n + "人)</span>" : "—") +
+        reviewSnippet(r) + "</td>" +
         "<td>" + starWidget(r) + "</td>" +
         '<td class="num">' + r._dist + " m</td>" +
         "<td>" + deliveryBadge(r.delivery) + "</td>" +
@@ -400,9 +543,12 @@
     state.excludeDark = e.target.checked; render(); savePrefs();
   });
 
-  // 星级打分：点星给分，再点同一颗星取消（显式 0，覆盖入库快照）
+  // 星级打分 / 点店名开评价弹窗
   document.getElementById("tbody").addEventListener("click", function (e) {
-    var star = e.target.closest ? e.target.closest(".star") : null;
+    var t = e.target;
+    var link = t.closest ? t.closest(".namelink") : null;
+    if (link) { openModal(link.getAttribute("data-name")); return; }
+    var star = t.closest ? t.closest(".star") : null;
     if (!star) return;
     var bar = star.parentElement;
     var name = bar.getAttribute("data-name");
@@ -414,13 +560,17 @@
     render();
   });
 
-  // 导出我的评分为 survey.csv 兼容格式
+  // 导出我的评分（含四维与文字评价；0=撤销），配合「网页评分入库.bat」写入数据库
   document.getElementById("exportRatings").addEventListener("click", function () {
-    var lines = ["name,taste"], n = 0;
+    var lines = ["name,taste,env,service,value,text"], n = 0;
     RESTAURANTS.forEach(function (r) {
       var v = effectiveMine(r);
-      if (v > 0 || state.myRatings[r.name] != null) {
-        lines.push('"' + r.name.replace(/"/g, '""') + '",' + v);
+      var rev = effectiveReview(r) || {};
+      if (v > 0 || state.reviews[r.name] != null || r.mine > 0) {
+        var csvText = String(rev.text || "").replace(/"/g, '""');
+        lines.push('"' + r.name.replace(/"/g, '""') + '",' + v + "," +
+          (rev.env || 0) + "," + (rev.service || 0) + "," + (rev.value || 0) +
+          ',"' + csvText + '"');
         n++;
       }
     });
@@ -488,6 +638,7 @@
   // 恢复上次的面板设置（权重/勾选/出发点/品类），让每次打开都一样
   var prefs = loadPrefs();
   state.myRatings = loadMyRatings();
+  state.reviews = loadReviews();
   state.originKey = (prefs.originKey && DORMS[prefs.originKey]) ? prefs.originKey : Object.keys(DORMS)[0];
   ["wRating", "wCost", "wDist", "wDelivery", "useDelivery", "excludeChains",
    "excludeCanteens", "excludeDark", "foodType"].forEach(function (k) {

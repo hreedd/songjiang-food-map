@@ -124,15 +124,26 @@ def load_survey() -> dict:
 
 
 def load_my_ratings() -> dict:
-    """个人评分快照 data/my_ratings.csv（网页打分导入，一店一票，覆盖式更新）
-    返回 {店名: 分数}，作为口味的第三个独立来源"""
+    """个人评分+评价快照 data/my_ratings.csv（网页打分导入，一店一票，覆盖式更新）
+    列：name,taste,env,service,value,text,ts —— taste 进口味分，其余随 my_review 展示"""
     if not MY_RATINGS_FILE.exists():
         return {}
     df = pd.read_csv(MY_RATINGS_FILE)
     if "name" not in df.columns or "taste" not in df.columns:
         return {}
-    return {str(r["name"]): float(r["taste"]) for _, r in df.iterrows()
-            if pd.notna(r["taste"]) and float(r["taste"]) > 0}
+    out = {}
+    for _, r in df.iterrows():
+        t = float(r["taste"]) if pd.notna(r.get("taste")) else 0.0
+        if t <= 0:
+            continue
+        out[str(r["name"])] = {
+            "taste": t,
+            "env": float(r["env"]) if pd.notna(r.get("env")) else 0,
+            "service": float(r["service"]) if pd.notna(r.get("service")) else 0,
+            "value": float(r["value"]) if pd.notna(r.get("value")) else 0,
+            "text": str(r.get("text", "") or "" if pd.notna(r.get("text")) else ""),
+        }
+    return out
 
 
 def taste_score(rating: float, crowd: float, mine: float = 0.0) -> float:
@@ -256,7 +267,8 @@ def main() -> None:
     df["crowd"] = df["name"].map(lambda n: survey.get(n, (0.0, 0))[0])
     df["crowd_n"] = df["name"].map(lambda n: survey.get(n, (0.0, 0))[1])
     mine_map = load_my_ratings()
-    df["mine"] = df["name"].map(lambda n: mine_map.get(n, 0.0))
+    df["mine"] = df["name"].map(lambda n: mine_map.get(n, {}).get("taste", 0.0))
+    df["my_review"] = df["name"].map(lambda n: mine_map.get(n))
 
     school_lng, school_lat = (float(x) for x in SCHOOL_LOCATION.split(","))
     # 高德 POI 偶有同名同坐标的重复条目，按 (店名, 经纬度) 去重
@@ -314,6 +326,7 @@ def main() -> None:
             "crowd": float(r["crowd"]),
             "crowd_n": int(r["crowd_n"]),
             "mine": float(r["mine"]),
+            "my_review": r["my_review"] if r["my_review"] else None,
         }
         for _, r in df.iterrows()
     ]

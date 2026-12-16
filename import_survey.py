@@ -192,7 +192,17 @@ def cmd_web(src: Path) -> None:
         old = pd.read_csv(MY_RATINGS_FILE)
         for _, r in old.iterrows():
             if pd.notna(r.get("taste")):
-                mine[str(r["name"])] = float(r["taste"])
+                mine[str(r["name"])] = {
+                    "taste": float(r["taste"]),
+                    "env": float(r["env"]) if pd.notna(r.get("env")) else 0,
+                    "service": float(r["service"]) if pd.notna(r.get("service")) else 0,
+                    "value": float(r["value"]) if pd.notna(r.get("value")) else 0,
+                    "text": str(r.get("text", "") or "") if pd.notna(r.get("text")) else "",
+                }
+    def opt(row, *patterns):
+        col = find_col(df, patterns, "")
+        return row[col] if col else ""
+
     n_up, n_del, n_bad = 0, 0, 0
     for _, r in df.iterrows():
         raw_name = str(r[name_col]).strip()
@@ -206,16 +216,39 @@ def cmd_web(src: Path) -> None:
         except (TypeError, ValueError):
             n_bad += 1
             continue
+
+        def num(row, *pats):
+            v = opt(row, *pats)
+            try:
+                f = float(v)
+                return f if 1 <= f <= 5 else 0
+            except (TypeError, ValueError):
+                return 0
+
+        def txt(row, *pats):
+            v = opt(row, *pats)
+            return "" if v is None or str(v) == "nan" else str(v).strip()
+
         if taste <= 0:
             mine.pop(canon, None)
             n_del += 1
             print(f"  撤销：{canon}")
         else:
-            mine[canon] = min(5.0, taste)
+            mine[canon] = {
+                "taste": min(5.0, taste),
+                "env": num(r, "环境", "env"),
+                "service": num(r, "服务", "service"),
+                "value": num(r, "性价比", "value"),
+                "text": txt(r, "评价", "评语", "text", "comment"),
+            }
             n_up += 1
-            print(f"  入库：{canon} = {taste:g}")
+            print(f"  入库：{canon} = {taste:g}" + ("（含评价）" if mine[canon]["text"] else ""))
 
-    out = pd.DataFrame([{"name": k, "taste": v} for k, v in mine.items()], columns=["name", "taste"])
+    rows = []
+    for k, v in mine.items():
+        rows.append({"name": k, "taste": v["taste"], "env": v["env"], "service": v["service"],
+                     "value": v["value"], "text": v["text"]})
+    out = pd.DataFrame(rows, columns=["name", "taste", "env", "service", "value", "text"])
     MY_RATINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
     out.to_csv(MY_RATINGS_FILE, index=False, encoding="utf-8-sig")
     print(f"\n完成：更新 {n_up} 条、撤销 {n_del} 条、跳过 {n_bad} 条 → {MY_RATINGS_FILE}（快照共 {len(mine)} 店）")
