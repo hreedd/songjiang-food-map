@@ -560,6 +560,17 @@
     render();
   });
 
+  // 弹窗关闭：×、点遮罩、Esc
+  document.getElementById("modalClose").addEventListener("click", function () {
+    document.getElementById("modalMask").classList.remove("open");
+  });
+  document.getElementById("modalMask").addEventListener("click", function (e) {
+    if (e.target === e.currentTarget) e.currentTarget.classList.remove("open");
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") document.getElementById("modalMask").classList.remove("open");
+  });
+
   // 导出我的评分（含四维与文字评价；0=撤销），配合「网页评分入库.bat」写入数据库
   document.getElementById("exportRatings").addEventListener("click", function () {
     var lines = ["name,taste,env,service,value,text"], n = 0;
