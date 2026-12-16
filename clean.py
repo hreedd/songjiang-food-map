@@ -261,11 +261,14 @@ def main() -> None:
 
     labels = load_labels()
     df["delivery_score"] = df.apply(lambda r: classify_delivery(r["name"], r["category"], labels), axis=1)
-    df["delivery_label"] = df["delivery_score"].map({1.0: "能", 0.0: "不能", DELIVERY_UNKNOWN: "未知"})
     df["food_type"] = df.apply(lambda r: classify_type(r["name"], r["category"]), axis=1)
     df["is_delivery_only"] = df.apply(
         lambda r: classify_delivery_only(r["name"], r["address"], labels), axis=1
     )
+    # 逻辑一致性：纯外卖店必然能外卖；被判定"不能外卖"的店不可能是纯外卖
+    df.loc[df["is_delivery_only"] & (df["delivery_score"] == 0.0), "is_delivery_only"] = False
+    df.loc[df["is_delivery_only"] & (df["delivery_score"] != 1.0), "delivery_score"] = 1.0
+    df["delivery_label"] = df["delivery_score"].map({1.0: "能", 0.0: "不能", DELIVERY_UNKNOWN: "未知"})
     survey = load_survey()
     df["crowd"] = df["name"].map(lambda n: survey.get(n, (0.0, 0))[0])
     df["crowd_n"] = df["name"].map(lambda n: survey.get(n, (0.0, 0))[1])
