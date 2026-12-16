@@ -210,7 +210,7 @@
       <div class="presets row" style="gap:8px">
         <span class="count">品类：</span>
         <button data-type="all" class="active">全部</button>
-        <button data-type="饭">饭</button>
+        <button data-type="正餐">正餐</button>
         <button data-type="饮料">饮料</button>
         <button data-type="甜品">甜品</button>
         <button data-type="早饭">早饭</button>
@@ -560,7 +560,7 @@
       if (state.fillOnly) {
         // 吃饱判定：评过饱腹感按评分（≥3 算饱），没评过的饭/早饭类默认算饱
         var sat = (effectiveReview(r) || {}).satiety;
-        var ok = sat > 0 ? (sat >= 3) : (r.type === "饭" || r.type === "早饭");
+        var ok = sat > 0 ? (sat >= 3) : (r.type === "正餐" || r.type === "早饭");
         if (!ok) return false;
       }
       return true;
@@ -641,10 +641,20 @@
     document.getElementById("pctDelivery").textContent = Math.round(wE / sum * 100) + "%";
   }
 
+  // 预设按钮高亮：当前权重恰好等于某预设时亮起；手动拖歪 = 自定义，全灭
+  function updatePresetActive() {
+    Array.prototype.forEach.call(document.querySelectorAll(".presets button[data-preset]"), function (btn) {
+      var p = presets[btn.getAttribute("data-preset")];
+      var match = p && p.wRating === state.wRating && p.wCost === state.wCost &&
+        p.wDist === state.wDist && p.wDelivery === state.wDelivery;
+      btn.classList.toggle("active", !!match);
+    });
+  }
+
   function bindRange(id, key) {
     document.getElementById(id).addEventListener("input", function (e) {
       state[key] = Number(e.target.value);
-      updatePcts(); render(); savePrefs();
+      updatePcts(); render(); savePrefs(); updatePresetActive();
     });
   }
   bindRange("wRating", "wRating");
@@ -746,7 +756,7 @@
       document.getElementById("wCost").value = p.wCost;
       document.getElementById("wDist").value = p.wDist;
       document.getElementById("wDelivery").value = p.wDelivery;
-      updatePcts(); render(); savePrefs();
+      updatePcts(); render(); savePrefs(); updatePresetActive();
     });
   });
 
@@ -835,6 +845,7 @@
   });
 
   updatePcts();
+  updatePresetActive();
   updateSortHeaders();
   render();
 })();
