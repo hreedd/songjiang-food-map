@@ -197,20 +197,14 @@ def classify_delivery(name: str, category: str, labels: dict) -> float:
 
 
 def classify_delivery_only(name: str, address: str, labels: dict) -> bool:
-    """无堂食判定（两档信号 + 人工覆盖）：
-    强信号：店名/地址明说"共享厨房/外卖工场/外卖"等 → 确定无堂食
-    弱信号：地址是"XX室"式小隔间 → 疑似档口（可能有少量座位），打标供复核
-    美食广场/美食城的档口一般有共享座位，不算纯外卖"""
+    """无堂食判定。只认强信号（共享厨房/外卖工场等专为外卖而生的设施），
+    或人工标注。"XX室"式小隔间曾作弱信号，但误伤太多（有堂食的馆子也写X室），
+    按宁缺毋滥原则已撤——漏标顶多外卖显示未知，错标等于冤枉一家店"""
     lab = labels.get(name) or {}
     if "delivery_only" in lab:
         return lab["delivery_only"] >= 1
     text = (name or "") + " " + (address or "")
-    if any(k in text for k in DELIVERY_ONLY_KEYWORDS):
-        return True
-    # "底商"= 临街门面，有堂食条件，豁免弱信号规则
-    if "底商" in (address or ""):
-        return False
-    return "室" in (address or "")
+    return any(k in text for k in DELIVERY_ONLY_KEYWORDS)
 
 
 def classify_type(name: str, category: str) -> str:
