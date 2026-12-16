@@ -197,6 +197,7 @@
         <button data-type="甜品">甜品</button>
         <button data-type="早饭">早饭</button>
         <button class="btn-export" id="exportRatings" style="margin-left:12px">导出我的评分</button>
+        <button class="btn-export" id="clearRatings" style="margin-left:8px;color:#b91c1c;border-color:#fecaca">清除本地评分</button>
       </div>
     </div>
     <div class="row">
@@ -607,6 +608,19 @@
     a.click();
     URL.revokeObjectURL(a.href);
     alert("已导出 " + n + " 条评分。\n双击项目里的「网页评分入库.bat」即可写入数据库并重建榜单。");
+  });
+
+  // 清除本地评分（localStorage 草稿），不影响已入库的共享数据
+  document.getElementById("clearRatings").addEventListener("click", function () {
+    var n = Object.keys(state.myRatings).length + Object.keys(state.reviews).length;
+    if (!n) { alert("本地没有评分记录"); return; }
+    if (!confirm("清除本机保存的 " + n + " 条评分/评价草稿？\n（只清本机，不影响数据库里的共享数据）")) return;
+    state.myRatings = {};
+    state.reviews = {};
+    saveMyRatings();
+    saveReviews();
+    render();
+    alert("已清除本地评分。");
   });
   document.getElementById("search").addEventListener("input", function (e) {
     state.query = e.target.value.trim(); render();
