@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parent
 SURVEY_FILE = ROOT / "data" / "survey.csv"
 REVIEW_FILE = ROOT / "data" / "survey_review.csv"
 UNMATCHED_FILE = ROOT / "data" / "survey_unmatched.csv"
+MY_RATINGS_FILE = ROOT / "data" / "my_ratings.csv"
 KNOWN_FILE = ROOT / "data" / "clean" / "food_table.csv"
 
 
@@ -41,6 +42,10 @@ def load_known() -> list:
 
 def match_name(raw: str, candidates: list) -> tuple:
     """返回 (标准店名 or None, 匹配方式)。宁可拒收，不收错的"""
+    raw = str(raw).strip()
+    exact = {c: c for c in candidates}
+    if raw in exact:
+        return exact[raw], "精确(原文)"
     n = norm(raw)
     if not n:
         return None, "空名"
@@ -169,6 +174,54 @@ def cmd_commit() -> None:
     print("对账单已归档删除。最后：双击 更新数据.bat 重建榜单。")
 
 
+def cmd_web(src: Path) -> None:
+    """网页"导出我的评分"文件入库：一店一票、覆盖式更新（重复导入不会重复计票）。
+    taste=0 表示撤销该店评分。店名来自网页，理论上都是标准名，只收精确匹配。"""
+    known = load_known()
+    by_norm = {norm(c): c for c in known}
+    exact = {c: c for c in known}
+    df = read_any(src)
+    name_col = find_col(df, ("店", "名", "name", "Name"), "")
+    taste_col = find_col(df, ("分", "评", "taste", "rating", "Rating"), "")
+    if not name_col or not taste_col:
+        print(f"列名识别失败（列：{list(df.columns)}）")
+        sys.exit(1)
+
+    mine = {}
+    if MY_RATINGS_FILE.exists():
+        old = pd.read_csv(MY_RATINGS_FILE)
+        for _, r in old.iterrows():
+            if pd.notna(r.get("taste")):
+                mine[str(r["name"])] = float(r["taste"])
+    n_up, n_del, n_bad = 0, 0, 0
+    for _, r in df.iterrows():
+        raw_name = str(r[name_col]).strip()
+        canon = exact.get(raw_name) or by_norm.get(norm(raw_name))
+        if not canon:
+            print(f"  跳过（不在榜单）：{raw_name}")
+            n_bad += 1
+            continue
+        try:
+            taste = float(r[taste_col])
+        except (TypeError, ValueError):
+            n_bad += 1
+            continue
+        if taste <= 0:
+            mine.pop(canon, None)
+            n_del += 1
+            print(f"  撤销：{canon}")
+        else:
+            mine[canon] = min(5.0, taste)
+            n_up += 1
+            print(f"  入库：{canon} = {taste:g}")
+
+    out = pd.DataFrame([{"name": k, "taste": v} for k, v in mine.items()], columns=["name", "taste"])
+    MY_RATINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    out.to_csv(MY_RATINGS_FILE, index=False, encoding="utf-8-sig")
+    print(f"\n完成：更新 {n_up} 条、撤销 {n_del} 条、跳过 {n_bad} 条 → {MY_RATINGS_FILE}（快照共 {len(mine)} 店）")
+    print("最后：双击 更新数据.bat（或 python clean.py）重建榜单。")
+
+
 def main() -> None:
     args = sys.argv[1:]
     if not args:
@@ -176,6 +229,18 @@ def main() -> None:
         sys.exit(1)
     if args[0] == "--commit":
         cmd_commit()
+        return
+    if args[0] == "--web":
+        src = Path(args[1]) if len(args) > 1 else None
+        if src is None:
+            dl = Path.home() / "Downloads"
+            cands = sorted(dl.glob("survey*.csv"), key=lambda p: p.stat().st_mtime, reverse=True)
+            if not cands:
+                print(f"在 {dl} 没找到 survey*.csv，请先在网页点「导出我的评分」")
+                sys.exit(1)
+            src = cands[0]
+        print(f"网页评分入库：{src}")
+        cmd_web(src)
         return
     src = Path(args[0])
     name_col = taste_col = ""

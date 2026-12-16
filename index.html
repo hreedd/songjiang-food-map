@@ -182,7 +182,7 @@
 
 <button class="backtop" id="backtop" title="从高德/美团回来后点这里">返回</button>
 
-<script src="data.js?v=e677e4cb"></script>
+<script src="data.js?v=39faa997"></script>
 <script>
 (function () {
   var COST_MIN = 15, COST_MAX = 80, DIST_MAX = 2000;
@@ -230,12 +230,17 @@
     return { lng: parseFloat(parts[0]), lat: parseFloat(parts[1]) };
   }
 
+  function effectiveMine(r) {
+    // 个人评分单槽：本地草稿（含显式 0=撤销）优先，否则用入库快照 r.mine，绝不双计
+    return state.myRatings[r.name] != null ? state.myRatings[r.name] : (r.mine || 0);
+  }
+
   function scoresOf(r) {
-    // 口味：高德评分、同学问卷、我的打分，三方等权融合，缺谁用谁
+    // 口味：高德、同学问卷、我的评分，三方等权融合，缺谁用谁
     var parts = [];
     if (r.rating > 0) parts.push(r.rating / 5);
     if (r.crowd > 0) parts.push(r.crowd / 5);
-    var mine = state.myRatings[r.name] || 0;
+    var mine = effectiveMine(r);
     if (mine > 0) parts.push(mine / 5);
     var rating = parts.length ? parts.reduce(function (a, b) { return a + b; }, 0) / parts.length : 0.4;
     var cost = r.cost <= 0 ? 0.5 : clamp((COST_MAX - r.cost) / (COST_MAX - COST_MIN), 0, 1);
@@ -267,9 +272,9 @@
       '<a href="' + meituan + '" target="_blank" rel="noopener">美团</a></div>';
   }
 
-  function starWidget(name) {
-    var cur = state.myRatings[name] || 0;
-    var html = '<span class="starbar" data-name="' + escapeHtml(name) + '" title="点击打分，再点同星可取消">';
+  function starWidget(r) {
+    var cur = effectiveMine(r);
+    var html = '<span class="starbar" data-name="' + escapeHtml(r.name) + '" title="点击打分，再点同星可取消">';
     for (var i = 1; i <= 5; i++) {
       html += '<span class="star' + (i <= cur ? " on" : "") + '" data-v="' + i + '">★</span>';
     }
@@ -342,7 +347,7 @@
         '<td class="num">' + (r.cost > 0 ? r.cost.toFixed(0) : "—") + "</td>" +
         '<td class="num">' + (r.rating > 0 ? r.rating.toFixed(1) : "—") + "</td>" +
         '<td class="num">' + (r.crowd > 0 ? r.crowd.toFixed(1) + '<span class="addr"> (' + r.crowd_n + "人)</span>" : "—") + "</td>" +
-        "<td>" + starWidget(r.name) + "</td>" +
+        "<td>" + starWidget(r) + "</td>" +
         '<td class="num">' + r._dist + " m</td>" +
         "<td>" + deliveryBadge(r.delivery) + "</td>" +
         "<td>" + gradeBadge(r) + "</td>" +
@@ -395,34 +400,38 @@
     state.excludeDark = e.target.checked; render(); savePrefs();
   });
 
-  // 星级打分：点星给分，再点同一颗星取消
+  // 星级打分：点星给分，再点同一颗星取消（显式 0，覆盖入库快照）
   document.getElementById("tbody").addEventListener("click", function (e) {
     var star = e.target.closest ? e.target.closest(".star") : null;
     if (!star) return;
     var bar = star.parentElement;
     var name = bar.getAttribute("data-name");
     var v = Number(star.getAttribute("data-v"));
-    state.myRatings[name] = (state.myRatings[name] === v) ? 0 : v;
-    if (!state.myRatings[name]) delete state.myRatings[name];
+    var row = RESTAURANTS.filter(function (x) { return x.name === name; })[0] || { name: name };
+    var cur = effectiveMine(row);
+    state.myRatings[name] = (cur === v) ? 0 : v;
     saveMyRatings();
     render();
   });
 
   // 导出我的评分为 survey.csv 兼容格式
   document.getElementById("exportRatings").addEventListener("click", function () {
-    var names = Object.keys(state.myRatings);
-    if (!names.length) { alert("还没有打过分，先给店点几颗星吧"); return; }
-    var lines = ["name,taste"];
-    names.forEach(function (n) {
-      lines.push('"' + n.replace(/"/g, '""') + '",' + state.myRatings[n]);
+    var lines = ["name,taste"], n = 0;
+    RESTAURANTS.forEach(function (r) {
+      var v = effectiveMine(r);
+      if (v > 0 || state.myRatings[r.name] != null) {
+        lines.push('"' + r.name.replace(/"/g, '""') + '",' + v);
+        n++;
+      }
     });
+    if (!n) { alert("还没有打过分，先给店点几颗星吧"); return; }
     var blob = new Blob([("﻿" + lines.join("\n"))], { type: "text/csv;charset=utf-8" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "survey_我的评分.csv";
     a.click();
     URL.revokeObjectURL(a.href);
-    alert("已导出 " + names.length + " 条评分。\n并入 data/survey.csv 后双击「更新数据.bat」即进正式数据。");
+    alert("已导出 " + n + " 条评分。\n双击项目里的「网页评分入库.bat」即可写入数据库并重建榜单。");
   });
   document.getElementById("search").addEventListener("input", function (e) {
     state.query = e.target.value.trim(); render();

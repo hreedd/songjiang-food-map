@@ -32,6 +32,7 @@ RAW_DIR = Path("data/raw")
 CLEAN_DIR = Path("data/clean")
 LABELS_FILE = Path("data/labels.csv")
 SURVEY_FILE = Path("data/survey.csv")
+MY_RATINGS_FILE = Path("data/my_ratings.csv")
 
 
 def haversine(lng1: float, lat1: float, lng2: float, lat2: float) -> float:
@@ -109,7 +110,7 @@ def load_labels() -> dict:
 
 def load_survey() -> dict:
     """问卷数据 data/survey.csv（列：name,taste，taste 1-5 分，同店多行=多个受访者）
-    聚合为 {店名: (平均分, 人数)}，在打分时与高德评分各占一半"""
+    聚合为 {店名: (平均分, 人数)}，在打分时与高德评分等权融合"""
     if not SURVEY_FILE.exists():
         return {}
     df = pd.read_csv(SURVEY_FILE)
@@ -122,13 +123,27 @@ def load_survey() -> dict:
     return out
 
 
-def taste_score(rating: float, crowd: float) -> float:
-    """口味分：高德评分与同学问卷分的等权融合，缺谁用谁，都缺给中性分"""
+def load_my_ratings() -> dict:
+    """个人评分快照 data/my_ratings.csv（网页打分导入，一店一票，覆盖式更新）
+    返回 {店名: 分数}，作为口味的第三个独立来源"""
+    if not MY_RATINGS_FILE.exists():
+        return {}
+    df = pd.read_csv(MY_RATINGS_FILE)
+    if "name" not in df.columns or "taste" not in df.columns:
+        return {}
+    return {str(r["name"]): float(r["taste"]) for _, r in df.iterrows()
+            if pd.notna(r["taste"]) and float(r["taste"]) > 0}
+
+
+def taste_score(rating: float, crowd: float, mine: float = 0.0) -> float:
+    """口味分：高德评分、同学问卷、个人评分三方等权融合，缺谁用谁"""
     parts = []
     if rating > 0:
         parts.append(rating / 5.0)
     if crowd > 0:
         parts.append(crowd / 5.0)
+    if mine > 0:
+        parts.append(mine / 5.0)
     return sum(parts) / len(parts) if parts else 0.4
 
 
@@ -209,7 +224,7 @@ def is_canteen(name: str, category: str) -> bool:
 
 def score_row(row: pd.Series, school_lng: float, school_lat: float) -> pd.Series:
     dist = haversine(row["lng"], row["lat"], school_lng, school_lat)
-    rating_score = taste_score(row["rating"], row.get("crowd", 0.0))
+    rating_score = taste_score(row["rating"], row.get("crowd", 0.0), row.get("mine", 0.0))
     if row["cost"] <= 0:
         cost_score = 0.5
     else:
@@ -240,6 +255,8 @@ def main() -> None:
     survey = load_survey()
     df["crowd"] = df["name"].map(lambda n: survey.get(n, (0.0, 0))[0])
     df["crowd_n"] = df["name"].map(lambda n: survey.get(n, (0.0, 0))[1])
+    mine_map = load_my_ratings()
+    df["mine"] = df["name"].map(lambda n: mine_map.get(n, 0.0))
 
     school_lng, school_lat = (float(x) for x in SCHOOL_LOCATION.split(","))
     # 高德 POI 偶有同名同坐标的重复条目，按 (店名, 经纬度) 去重
@@ -296,6 +313,7 @@ def main() -> None:
             "type": r["food_type"],
             "crowd": float(r["crowd"]),
             "crowd_n": int(r["crowd_n"]),
+            "mine": float(r["mine"]),
         }
         for _, r in df.iterrows()
     ]
