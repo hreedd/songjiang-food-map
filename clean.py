@@ -21,6 +21,7 @@ from config import (
     EXCLUDE_CHAINS,
     SCHOOL_LOCATION,
     TYPE_BREAKFAST,
+    TYPE_DESSERT,
     TYPE_DRINK,
     W_COST,
     W_DELIVERY,
@@ -213,10 +214,12 @@ def classify_delivery_only(name: str, address: str, labels: dict) -> bool:
 
 
 def classify_type(name: str, category: str) -> str:
-    """品类：早饭 / 饮料 / 饭。先判早饭再判饮料，都命中不了归为饭"""
+    """品类：早饭 / 甜品 / 饮料 / 饭。先判早饭再判甜品再判饮料，都命中不了归为饭"""
     text = (name or "") + " " + (category or "")
     if any(k in text for k in TYPE_BREAKFAST):
         return "早饭"
+    if any(k in text for k in TYPE_DESSERT):
+        return "甜品"
     if any(k in text for k in TYPE_DRINK):
         return "饮料"
     return "饭"
