@@ -81,6 +81,7 @@
     max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     color: var(--muted); font-size: 12px; margin-top: 2px;
   }
+  .meta-mobile, .mobile-only { display: none; }
   .modal-mask {
     display: none; position: fixed; inset: 0; z-index: 100;
     background: rgba(15, 23, 42, 0.45); align-items: center; justify-content: center; padding: 16px;
@@ -144,6 +145,10 @@
   .empty { text-align: center; color: var(--muted); padding: 32px 0; }
   @media (max-width: 640px) {
     .addr { display: none; }
+    .mobile-only { display: inline-block; margin-left: 6px; vertical-align: middle; }
+    .meta-mobile { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .col-cost, .col-rate, .col-crowd, .col-dist, .col-delivery, .col-grade { display: none; }
+    table { min-width: 0; }
     tbody td, thead th { padding: 8px 6px; }
   }
 </style>
@@ -207,14 +212,14 @@
       <tr>
         <th class="rank" title="综合分全榜名次，不随搜索/排序变化">排名</th>
         <th data-key="name">店名</th>
-        <th data-key="cost">人均</th>
-        <th data-key="rating">高德评分</th>
-        <th>同学评分</th>
-        <th>我的评分</th>
-        <th data-key="distance">距离</th>
-        <th data-key="delivery">外卖</th>
-        <th data-key="score" title="11 档比例分档（S=前3%）；点击按精确分排序">等级</th>
-        <th>跳转</th>
+        <th data-key="cost" class="col-cost">人均</th>
+        <th data-key="rating" class="col-rate">高德评分</th>
+        <th class="col-crowd">同学评分</th>
+        <th class="col-stars">我的评分</th>
+        <th data-key="distance" class="col-dist">距离</th>
+        <th data-key="delivery" class="col-delivery">外卖</th>
+        <th data-key="score" class="col-grade" title="11 档比例分档（S=前3%）；点击按精确分排序">等级</th>
+        <th class="col-jump">跳转</th>
       </tr>
     </thead>
     <tbody id="tbody"></tbody>
@@ -486,19 +491,23 @@
         '<td class="rank" title="综合分全榜名次，不随搜索/排序变化">' + r._rank + "</td>" +
         "<td><div>" +
         '<span class="namelink" data-name="' + escapeHtml(r.name) + '" title="点击打分和评价">' + escapeHtml(r.name) + "</span>" +
+        '<span class="mobile-only">' + gradeBadge(r) + "</span>" +
         (r.is_canteen ? '<span class="b-canteen badge">校内食堂</span>' : "") +
         (r.is_delivery_only ? '<span class="b-dark badge">纯外卖</span>' : "") +
         (r.is_chain ? '<span class="b-chain badge">连锁</span>' : "") + "</div>" +
-        '<div class="addr">' + escapeHtml(r.address || "") + "</div></td>" +
-        '<td class="num">' + (r.cost > 0 ? r.cost.toFixed(0) : "—") + "</td>" +
-        '<td class="num">' + (r.rating > 0 ? r.rating.toFixed(1) : "—") + "</td>" +
-        '<td class="num">' + (r.crowd > 0 ? r.crowd.toFixed(1) + '<span class="addr"> (' + r.crowd_n + "人)</span>" : "—") +
+        '<div class="addr">' + escapeHtml(r.address || "") + "</div>" +
+        '<div class="meta-mobile">' + r._dist + "m · 外卖" +
+        (r.delivery >= 1 ? "能" : r.delivery <= 0 ? "不能" : "未知") +
+        reviewSnippet(r) + "</div></td>" +
+        '<td class="num col-cost">' + (r.cost > 0 ? r.cost.toFixed(0) : "—") + "</td>" +
+        '<td class="num col-rate">' + (r.rating > 0 ? r.rating.toFixed(1) : "—") + "</td>" +
+        '<td class="num col-crowd">' + (r.crowd > 0 ? r.crowd.toFixed(1) + '<span class="addr"> (' + r.crowd_n + "人)</span>" : "—") +
         reviewSnippet(r) + "</td>" +
-        "<td>" + starWidget(r) + "</td>" +
-        '<td class="num">' + r._dist + " m</td>" +
-        "<td>" + deliveryBadge(r.delivery) + "</td>" +
-        "<td>" + gradeBadge(r) + "</td>" +
-        "<td>" + jumpLinks(r) + "</td>" +
+        '<td class="col-stars">' + starWidget(r) + "</td>" +
+        '<td class="num col-dist">' + r._dist + " m</td>" +
+        '<td class="col-delivery">' + deliveryBadge(r.delivery) + "</td>" +
+        '<td class="col-grade">' + gradeBadge(r) + "</td>" +
+        '<td class="col-jump">' + jumpLinks(r) + "</td>" +
         "</tr>";
     });
     document.getElementById("tbody").innerHTML =
