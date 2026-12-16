@@ -1,10 +1,13 @@
-"""问卷数据入库工具：
-    python import_survey.py <问卷导出文件.csv/.xlsx>
-把问卷里不规范的店名自动匹配到榜单标准店名，按 name,taste 写入 data/survey.csv（追加），
-匹配不上的存到 data/survey_unmatched.csv 供手工处理。
+"""问卷数据入库（两段式：先预览对账，确认后再入库）：
 
-问卷要求：一列店名、一列打分（1-5）。列名认"店/名"和"分/评"，
-认不出来就用 --name-col/--taste-col 指定。编码自动识别 utf-8/gbk。
+第一步  python import_survey.py 问卷文件.csv
+        → 生成 data/survey_review.csv 对账单（不动数据库），逐条核对/修改
+第二步  python import_survey.py --commit
+        → 把审核过的对账单写入 data/survey.csv
+
+对账单列：raw_name（问卷原文）, taste（1-5）, matched_name（标准店名，可改）, way（匹配方式）
+- matched_name 改成正确店名即可修正错配；留空 = 该条不入库
+- 列名认"店/名"与"分/评"，认不出加 --name-col 列名 --taste-col 列名
 """
 import difflib
 import re
@@ -15,6 +18,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parent
 SURVEY_FILE = ROOT / "data" / "survey.csv"
+REVIEW_FILE = ROOT / "data" / "survey_review.csv"
 UNMATCHED_FILE = ROOT / "data" / "survey_unmatched.csv"
 KNOWN_FILE = ROOT / "data" / "clean" / "food_table.csv"
 
@@ -49,7 +53,6 @@ def match_name(raw: str, candidates: list) -> tuple:
     if len(subs) > 1:
         best = max(subs, key=lambda c: difflib.SequenceMatcher(None, n, norm(c)).ratio())
         return best, "包含(多候选取最优)"
-    # 相似度在归一化名字上算，阈值 0.72；和第二名咬太紧视为歧义，拒收
     scored = sorted(
         ((difflib.SequenceMatcher(None, n, norm(c)).ratio(), c) for c in candidates),
         reverse=True,
@@ -81,18 +84,7 @@ def read_any(path: Path) -> pd.DataFrame:
     raise SystemExit(f"无法读取 {path}，请另存为 csv/xlsx")
 
 
-def main() -> None:
-    args = sys.argv[1:]
-    if not args:
-        print(__doc__)
-        sys.exit(1)
-    src = Path(args[0])
-    name_col = taste_col = ""
-    if "--name-col" in args:
-        name_col = args[args.index("--name-col") + 1]
-    if "--taste-col" in args:
-        taste_col = args[args.index("--taste-col") + 1]
-
+def cmd_preview(src: Path, name_col: str, taste_col: str) -> None:
     df = read_any(src)
     name_col = find_col(df, ("店", "名", "name", "Name"), name_col)
     taste_col = find_col(df, ("分", "评", "taste", "rating", "Rating"), taste_col)
@@ -102,7 +94,7 @@ def main() -> None:
     print(f"识别到列：店名='{name_col}'，打分='{taste_col}'")
 
     known = load_known()
-    rows, unmatched = [], []
+    rows = []
     for _, r in df.iterrows():
         raw_name = str(r[name_col]).strip()
         try:
@@ -110,14 +102,54 @@ def main() -> None:
         except (TypeError, ValueError):
             taste = float("nan")
         if pd.isna(taste) or not (1 <= taste <= 5):
-            unmatched.append({"raw_name": raw_name, "taste": r[taste_col], "why": "打分无效(需1-5)"})
+            rows.append({"raw_name": raw_name, "taste": r[taste_col], "matched_name": "", "way": "打分无效(需1-5)"})
+            print(f"  {raw_name} → [拒收] 打分无效")
             continue
         matched, how = match_name(raw_name, known)
-        if matched:
-            rows.append({"name": matched, "taste": int(taste) if taste == int(taste) else taste})
-            print(f"  {raw_name} → {matched}  [{how}]")
-        else:
-            unmatched.append({"raw_name": raw_name, "taste": taste, "why": how})
+        rows.append({
+            "raw_name": raw_name,
+            "taste": int(taste) if taste == int(taste) else taste,
+            "matched_name": matched or "",
+            "way": how,
+        })
+        print(f"  {raw_name} → {matched or '[待处理]'}  [{how}]")
+
+    out = pd.DataFrame(rows, columns=["raw_name", "taste", "matched_name", "way"])
+    REVIEW_FILE.parent.mkdir(parents=True, exist_ok=True)
+    out.to_csv(REVIEW_FILE, index=False, encoding="utf-8-sig")
+    n_ok = int((out["matched_name"] != "").sum())
+    print(f"\n对账单已生成：{REVIEW_FILE}")
+    print(f"  预匹配 {n_ok} 条，待处理 {len(out) - n_ok} 条")
+    print("\n请打开对账单核对：改 matched_name 可修正错配，留空表示不入库。")
+    print("确认无误后运行：  python import_survey.py --commit")
+
+
+def cmd_commit() -> None:
+    if not REVIEW_FILE.exists():
+        print(f"没有对账单 {REVIEW_FILE}，请先运行第一步（导入问卷文件）")
+        sys.exit(1)
+    known = load_known()
+    by_norm = {norm(c): c for c in known}
+    review = pd.read_csv(REVIEW_FILE)
+    rows, rejected = [], []
+    for _, r in review.iterrows():
+        matched = str(r.get("matched_name", "")).strip()
+        if matched == "" or matched == "nan":
+            rejected.append({"raw_name": r["raw_name"], "taste": r["taste"], "why": "审核留空(不入库)"})
+            continue
+        canon = by_norm.get(norm(matched))
+        if not canon:
+            rejected.append({"raw_name": r["raw_name"], "taste": r["taste"], "why": f"店名不在榜单: {matched}"})
+            continue
+        try:
+            taste = float(r["taste"])
+        except (TypeError, ValueError):
+            taste = float("nan")
+        if pd.isna(taste) or not (1 <= taste <= 5):
+            rejected.append({"raw_name": r["raw_name"], "taste": r["taste"], "why": "打分无效(需1-5)"})
+            continue
+        rows.append({"name": canon, "taste": int(taste) if taste == int(taste) else taste})
+        print(f"  入库：{r['raw_name']} → {canon} ({taste:g} 分)")
 
     if rows:
         out = pd.DataFrame(rows)
@@ -130,12 +162,28 @@ def main() -> None:
     else:
         print("\n没有可入库的记录")
 
-    if unmatched:
-        pd.DataFrame(unmatched).to_csv(UNMATCHED_FILE, index=False, encoding="utf-8-sig")
-        print(f"未入库 {len(unmatched)} 条 → {UNMATCHED_FILE}（手工修正店名后再跑一次）")
-    else:
-        print("全部匹配成功")
-    print("\n最后一步：双击 更新数据.bat 重建榜单，网页刷新即可看到同学评分。")
+    if rejected:
+        pd.DataFrame(rejected).to_csv(UNMATCHED_FILE, index=False, encoding="utf-8-sig")
+        print(f"未入库 {len(rejected)} 条 → {UNMATCHED_FILE}")
+    REVIEW_FILE.unlink()
+    print("对账单已归档删除。最后：双击 更新数据.bat 重建榜单。")
+
+
+def main() -> None:
+    args = sys.argv[1:]
+    if not args:
+        print(__doc__)
+        sys.exit(1)
+    if args[0] == "--commit":
+        cmd_commit()
+        return
+    src = Path(args[0])
+    name_col = taste_col = ""
+    if "--name-col" in args:
+        name_col = args[args.index("--name-col") + 1]
+    if "--taste-col" in args:
+        taste_col = args[args.index("--taste-col") + 1]
+    cmd_preview(src, name_col, taste_col)
 
 
 if __name__ == "__main__":

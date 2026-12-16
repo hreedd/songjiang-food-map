@@ -43,7 +43,7 @@ clean.py       清洗 + 打分模型 → data/clean/
 |---|---|---|
 | 新一批店铺 | 双击 `更新数据.bat`（可输入新地址换中心） | 每次生成带时间戳的批次文件，多批自动累积不覆盖 |
 | 人工标注 | 编辑 `data/labels.csv` | 列：`name,delivery,delivery_only`（1/0，留空=不覆盖该项） |
-| 问卷评分 | `python import_survey.py 问卷文件.csv` | 自动匹配店名入库；列名认"店/名"与"分/评"，认不出加 `--name-col 列名 --taste-col 列名`；匹配不上的进 `data/survey_unmatched.csv` 手工修 |
+| 问卷评分 | 两段式：`python import_survey.py 问卷文件.csv` 生成对账单 → 核对修改 → `python import_survey.py --commit` 入库 | 对账单 `data/survey_review.csv` 里改 matched_name 修正错配、留空拒收；列名认不出加 `--name-col 列名 --taste-col 列名` |
 | 手工加店 | 编辑 `data/manual.csv` | 字段同 POI：name,address,category,lng,lat,rating,cost；坐标可用高德坐标拾取器查 |
 
 改完任何数据后重跑 `python clean.py`（或 `更新数据.bat`），榜单和网页（data.js）同步更新。
