@@ -57,9 +57,16 @@
   }
   .backtop:hover { filter: brightness(1.1); }
   .starbar { cursor: pointer; white-space: nowrap; user-select: none; }
+  .starbar-readonly { cursor: default; pointer-events: none; }
   .star { color: #d1d5db; font-size: 15px; }
   .star:hover { color: #fbbf24; }
   .star.on { color: #f59e0b; }
+  .btn-review {
+    display: inline-block; margin-left: 6px; padding: 2px 10px; font-size: 12px;
+    border: 1px solid var(--accent); color: var(--accent); background: #fff;
+    border-radius: 999px; cursor: pointer;
+  }
+  .btn-review:hover { background: var(--accent-soft); }
   .grade {
     display: inline-block; padding: 2px 10px; border-radius: 8px;
     font-weight: 700; font-size: 13px;
@@ -216,7 +223,7 @@
         <th data-key="cost" class="col-cost">人均</th>
         <th data-key="rating" class="col-rate">高德评分</th>
         <th class="col-crowd">同学评分</th>
-        <th class="col-stars">我的评分</th>
+        <th class="col-stars">我的评价</th>
         <th data-key="distance" class="col-dist">距离</th>
         <th data-key="delivery" class="col-delivery">外卖</th>
         <th data-key="score" class="col-grade" title="11 档比例分档（S=前3%）；点击按精确分排序">等级</th>
@@ -344,11 +351,11 @@
       '<a href="' + meituan + '" target="_blank" rel="noopener">美团</a></div>';
   }
 
-  function starWidget(r) {
-    var cur = effectiveMine(r);
-    var html = '<span class="starbar" data-name="' + escapeHtml(r.name) + '" title="点击打分，再点同星可取消">';
+  // 只读星条（行内展示用，不可点击——评分一律走弹窗，防手滑污染）
+  function starsDisplay(v) {
+    var html = '<span class="starbar starbar-readonly">';
     for (var i = 1; i <= 5; i++) {
-      html += '<span class="star' + (i <= cur ? " on" : "") + '" data-v="' + i + '">★</span>';
+      html += '<span class="star' + (i <= v ? " on" : "") + '">★</span>';
     }
     return html + "</span>";
   }
@@ -399,6 +406,7 @@
       " · 高德 " + (r.rating > 0 ? r.rating.toFixed(1) : "—") +
       " · 同学 " + (r.crowd > 0 ? r.crowd.toFixed(1) : "—");
     var body = '<div style="margin-top:12px">';
+    body += '<div class="count">给四个维度打分（点星星，再点同一颗可取消），写完点保存才生效：</div>';
     body += dimStars("口味", mine || 0);
     body += dimStars("环境", rev.env || 0);
     body += dimStars("服务", rev.service || 0);
@@ -504,7 +512,9 @@
         '<td class="num col-rate">' + (r.rating > 0 ? r.rating.toFixed(1) : "—") + "</td>" +
         '<td class="num col-crowd">' + (r.crowd > 0 ? r.crowd.toFixed(1) + '<span class="addr"> (' + r.crowd_n + "人)</span>" : "—") +
         reviewSnippet(r) + "</td>" +
-        '<td class="col-stars">' + starWidget(r) + "</td>" +
+        '<td class="col-stars">' + starsDisplay(effectiveMine(r)) +
+        '<button class="btn-review" data-name="' + escapeHtml(r.name) + '">' +
+        (effectiveReview(r) ? "改评价" : "评价") + "</button></td>" +
         '<td class="num col-dist">' + r._dist + " m</td>" +
         '<td class="col-delivery">' + deliveryBadge(r.delivery) + "</td>" +
         '<td class="col-grade">' + gradeBadge(r) + "</td>" +
@@ -557,21 +567,11 @@
     state.excludeDark = e.target.checked; render(); savePrefs();
   });
 
-  // 星级打分 / 点店名开评价弹窗
+  // 行内两个入口：点店名 / 点「评价」按钮 → 弹窗（评分只能在弹窗里给，防手滑）
   document.getElementById("tbody").addEventListener("click", function (e) {
     var t = e.target;
-    var link = t.closest ? t.closest(".namelink") : null;
-    if (link) { openModal(link.getAttribute("data-name")); return; }
-    var star = t.closest ? t.closest(".star") : null;
-    if (!star) return;
-    var bar = star.parentElement;
-    var name = bar.getAttribute("data-name");
-    var v = Number(star.getAttribute("data-v"));
-    var row = RESTAURANTS.filter(function (x) { return x.name === name; })[0] || { name: name };
-    var cur = effectiveMine(row);
-    state.myRatings[name] = (cur === v) ? 0 : v;
-    saveMyRatings();
-    render();
+    var link = t.closest ? (t.closest(".namelink") || t.closest(".btn-review")) : null;
+    if (link) openModal(link.getAttribute("data-name"));
   });
 
   // 弹窗关闭：×、点遮罩、Esc
