@@ -210,7 +210,8 @@
       <div class="presets row" style="gap:8px">
         <span class="count">品类：</span>
         <button data-type="all" class="active">全部</button>
-        <button data-type="正餐">正餐</button>
+        <button data-type="饭">正餐</button>
+        <button data-type="小吃">小吃</button>
         <button data-type="饮料">饮料</button>
         <button data-type="甜品">甜品</button>
         <button data-type="早饭">早饭</button>
@@ -278,12 +279,12 @@
 
 <button class="backtop" id="backtop" title="从高德/美团回来后点这里">返回</button>
 
-<script src="data.js?v=05ab5f2b"></script>
+<script src="data.js?v=c3170936"></script>
 <script>
 (function () {
   var COST_MIN = 15, COST_MAX = 80, DIST_MAX = 2000, SATIETY_BASE = 3;
   // 品类价格基准线（满分价, 零分价），与 config.py 的 COST_ANCHORS 一致
-  var COST_ANCHORS = { "饭": [12, 45], "早饭": [5, 20], "甜品": [5, 35], "饮料": [5, 25] };
+  var COST_ANCHORS = { "饭": [12, 45], "早饭": [5, 20], "甜品": [5, 35], "饮料": [5, 25], "小吃": [5, 30] };
   var state = {
     wRating: 4, wCost: 2, wDist: 3, wDelivery: 1,
     useDelivery: true, excludeChains: true, excludeCanteens: true, excludeDark: false, fillOnly: false, query: "",
