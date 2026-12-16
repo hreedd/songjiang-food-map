@@ -398,8 +398,14 @@
   function openModal(name) {
     var r = RESTAURANTS.filter(function (x) { return x.name === name; })[0];
     if (!r) return;
-    var mine = effectiveMine(r);
     var rev = effectiveReview(r) || {};
+    // 草稿暂存：弹窗里所有修改先攒在 draft，点「保存」才写库；直接关掉=丢弃
+    var draft = {
+      taste: effectiveMine(r),
+      env: rev.env || 0,
+      service: rev.service || 0,
+      value: rev.value || 0
+    };
     document.getElementById("modalTitle").textContent = r.name;
     document.getElementById("modalSub").textContent =
       (r.address || "") + " · " + (r.cost > 0 ? "人均 " + r.cost.toFixed(0) : "人均未知") +
@@ -407,13 +413,14 @@
       " · 同学 " + (r.crowd > 0 ? r.crowd.toFixed(1) : "—");
     var body = '<div style="margin-top:12px">';
     body += '<div class="count">给四个维度打分（点星星，再点同一颗可取消），写完点保存才生效：</div>';
-    body += dimStars("口味", mine || 0);
-    body += dimStars("环境", rev.env || 0);
-    body += dimStars("服务", rev.service || 0);
-    body += dimStars("性价比", rev.value || 0);
+    body += dimStars("口味", draft.taste);
+    body += dimStars("环境", draft.env);
+    body += dimStars("服务", draft.service);
+    body += dimStars("性价比", draft.value);
     body += '<textarea id="revText" placeholder="写点什么吧：招牌菜、踩雷项、排队情况…">' +
       escapeHtml(rev.text || "") + "</textarea>";
     body += '<button class="btn-save" id="revSave">保存评分和评价</button>';
+    body += '<div class="count" style="margin-top:6px">不保存直接关闭 = 本次修改作废</div>';
     if (rev.text) {
       body += '<div class="rev-item" style="margin-top:14px"><div class="rev-meta">已保存的评价</div>' +
         escapeHtml(rev.text) + "</div>";
@@ -427,33 +434,26 @@
       if (!star) return;
       var dim = star.parentElement.getAttribute("data-dim");
       var v = Number(star.getAttribute("data-v"));
-      var cur = dim === "口味" ? (mine || 0) : ((rev[dim] || 0));
-      // 星条重绘
+      var key = dim === "口味" ? "taste" : (dim === "环境" ? "env" : (dim === "服务" ? "service" : "value"));
+      draft[key] = (draft[key] === v) ? 0 : v;
+      // 只重绘对应星条，不动文本框；不写库、不动榜单
       var bars = document.querySelectorAll("#modalBody .starbar[data-dim]");
       Array.prototype.forEach.call(bars, function (bar) {
         if (bar.getAttribute("data-dim") !== dim) return;
         Array.prototype.forEach.call(bar.children, function (s, i) {
-          s.classList.toggle("on", i + 1 <= (cur === v ? 0 : v));
+          s.classList.toggle("on", i + 1 <= draft[key]);
         });
       });
-      if (dim === "口味") {
-        state.myRatings[r.name] = (mine === v) ? 0 : v;
-        saveMyRatings();
-      } else {
-        if (!state.reviews[r.name]) state.reviews[r.name] = { text: rev.text || "" };
-        state.reviews[r.name][dim] = (Number(rev[dim] || 0) === v) ? 0 : v;
-        saveReviews();
-      }
-      render();
     };
     document.getElementById("revSave").addEventListener("click", function () {
-      var text = document.getElementById("revText").value.trim();
-      var cur = state.reviews[r.name] || {};
-      cur.text = text;
-      cur.ts = Date.now();
-      // 口味以星级为准一并入库
-      cur.taste = state.myRatings[r.name] != null ? state.myRatings[r.name] : (r.mine || 0);
-      state.reviews[r.name] = cur;
+      draft.text = document.getElementById("revText").value.trim();
+      // 点了保存才一次性写库
+      state.myRatings[r.name] = draft.taste;   // 0 = 显式取消，覆盖入库快照
+      state.reviews[r.name] = {
+        taste: draft.taste, env: draft.env, service: draft.service,
+        value: draft.value, text: draft.text, ts: Date.now()
+      };
+      saveMyRatings();
       saveReviews();
       render();
       document.getElementById("modalMask").classList.remove("open");
