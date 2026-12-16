@@ -373,8 +373,8 @@
   }
 
   function deliveryBadge(v) {
-    if (v >= 1) return '<span class="badge b-yes">能</span>';
-    if (v <= 0) return '<span class="badge b-no">不能</span>';
+    if (v >= 1) return '<span class="badge b-yes">可外卖</span>';
+    if (v <= 0) return '<span class="badge b-no">不可外卖</span>';
     return '<span class="badge b-unk">未知</span>';
   }
 
@@ -602,8 +602,8 @@
         (r.is_delivery_only ? '<span class="b-dark badge">纯外卖</span>' : "") +
         (r.is_chain ? '<span class="b-chain badge">连锁</span>' : "") + "</div>" +
         '<div class="addr">' + escapeHtml(r.address || "") + "</div>" +
-        '<div class="meta-mobile">' + r._dist + "m · 外卖" +
-        (r.delivery >= 1 ? "能" : r.delivery <= 0 ? "不能" : "未知") +
+        '<div class="meta-mobile">' + r._dist + "m · " +
+        (r.delivery >= 1 ? "可外卖" : r.delivery <= 0 ? "不可外卖" : "外卖未知") +
         reviewSnippet(r) + "</div></td>" +
         '<td class="num col-cost">' + (r.cost > 0 ? r.cost.toFixed(0) : "—") + "</td>" +
         '<td class="num col-rate">' + (r.rating > 0 ? starGlyphs(r.rating) + " " + r.rating.toFixed(1) : "—") + "</td>" +
