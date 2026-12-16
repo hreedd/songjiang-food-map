@@ -177,6 +177,7 @@
       <label class="check"><input type="checkbox" id="excludeChains" checked> 剔除连锁品牌</label>
       <label class="check"><input type="checkbox" id="excludeCanteens" checked> 剔除校内食堂（可能需本校餐卡）</label>
       <label class="check"><input type="checkbox" id="excludeDark"> 剔除纯外卖店（无堂食）</label>
+      <label class="check"><input type="checkbox" id="fillOnly"> 只看能吃饱的</label>
       <input type="search" id="search" placeholder="搜索店名或地址…">
     </div>
     <div class="row">
@@ -251,13 +252,15 @@
 
 <button class="backtop" id="backtop" title="从高德/美团回来后点这里">返回</button>
 
-<script src="data.js?v=46605ec1"></script>
+<script src="data.js?v=67be2aaf"></script>
 <script>
 (function () {
-  var COST_MIN = 15, COST_MAX = 80, DIST_MAX = 2000;
+  var COST_MIN = 15, COST_MAX = 80, DIST_MAX = 2000, SATIETY_BASE = 3;
+  // 品类价格基准线（满分价, 零分价），与 config.py 的 COST_ANCHORS 一致
+  var COST_ANCHORS = { "饭": [12, 45], "早饭": [5, 20], "甜品": [5, 35], "饮料": [5, 25] };
   var state = {
     wRating: 4, wCost: 2, wDist: 3, wDelivery: 1,
-    useDelivery: true, excludeChains: true, excludeCanteens: true, excludeDark: false, query: "",
+    useDelivery: true, excludeChains: true, excludeCanteens: true, excludeDark: false, fillOnly: false, query: "",
     foodType: "all", sortKey: "score", sortDir: -1, originKey: null,
     myRatings: {}, reviews: {}
   };
@@ -286,6 +289,7 @@
         wRating: state.wRating, wCost: state.wCost, wDist: state.wDist, wDelivery: state.wDelivery,
         useDelivery: state.useDelivery, excludeChains: state.excludeChains,
         excludeCanteens: state.excludeCanteens, excludeDark: state.excludeDark,
+        fillOnly: state.fillOnly,
         foodType: state.foodType, originKey: state.originKey
       }));
     } catch (e) {}
@@ -323,7 +327,11 @@
     var mine = effectiveMine(r);
     if (mine > 0) parts.push(mine / 5);
     var rating = parts.length ? parts.reduce(function (a, b) { return a + b; }, 0) / parts.length : 0.4;
-    var cost = r.cost <= 0 ? 0.5 : clamp((COST_MAX - r.cost) / (COST_MAX - COST_MIN), 0, 1);
+    // 价格分：先按饱腹感折算成等效价格（吃不饱的便宜是假便宜），再按品类基准线归一
+    var rev2 = effectiveReview(r) || {};
+    var satiety = rev2.satiety > 0 ? rev2.satiety : SATIETY_BASE;
+    var anc = COST_ANCHORS[r.type] || [COST_MIN, COST_MAX];
+    var cost = r.cost <= 0 ? 0.5 : clamp((anc[1] - r.cost * SATIETY_BASE / satiety) / (anc[1] - anc[0]), 0, 1);
     var o = originPoint();
     r._dist = Math.round(haversine(o.lng, o.lat, r.lng, r.lat));
     var dist = Math.max(0, 1 - r._dist / DIST_MAX);
@@ -405,7 +413,8 @@
       taste: effectiveMine(r),
       env: rev.env || 0,
       service: rev.service || 0,
-      value: rev.value || 0
+      value: rev.value || 0,
+      satiety: rev.satiety || 0
     };
     document.getElementById("modalTitle").textContent = r.name;
     document.getElementById("modalSub").textContent =
@@ -413,11 +422,12 @@
       " · 高德 " + (r.rating > 0 ? r.rating.toFixed(1) : "—") +
       " · 同学 " + (r.crowd > 0 ? r.crowd.toFixed(1) : "—");
     var body = '<div style="margin-top:12px">';
-    body += '<div class="count">给四个维度打分（点星星，再点同一颗可取消），写完点保存才生效：</div>';
+    body += '<div class="count">给五个维度打分（点星星，再点同一颗可取消），写完点保存才生效：</div>';
     body += dimStars("口味", draft.taste);
     body += dimStars("环境", draft.env);
     body += dimStars("服务", draft.service);
     body += dimStars("性价比", draft.value);
+    body += dimStars("饱腹感", draft.satiety);
     body += '<textarea id="revText" placeholder="写点什么吧：招牌菜、踩雷项、排队情况…">' +
       escapeHtml(rev.text || "") + "</textarea>";
     body += '<button class="btn-save" id="revSave">保存评分和评价</button>';
@@ -435,7 +445,7 @@
       if (!star) return;
       var dim = star.parentElement.getAttribute("data-dim");
       var v = Number(star.getAttribute("data-v"));
-      var key = dim === "口味" ? "taste" : (dim === "环境" ? "env" : (dim === "服务" ? "service" : "value"));
+      var key = dim === "口味" ? "taste" : (dim === "环境" ? "env" : (dim === "服务" ? "service" : (dim === "性价比" ? "value" : "satiety")));
       draft[key] = (draft[key] === v) ? 0 : v;
       // 只重绘对应星条，不动文本框；不写库、不动榜单
       var bars = document.querySelectorAll("#modalBody .starbar[data-dim]");
@@ -452,7 +462,7 @@
       state.myRatings[r.name] = draft.taste;   // 0 = 显式取消，覆盖入库快照
       state.reviews[r.name] = {
         taste: draft.taste, env: draft.env, service: draft.service,
-        value: draft.value, text: draft.text, ts: Date.now()
+        value: draft.value, satiety: draft.satiety, text: draft.text, ts: Date.now()
       };
       saveMyRatings();
       saveReviews();
@@ -468,6 +478,12 @@
       if (state.excludeChains && r.is_chain) return false;
       if (state.excludeCanteens && r.is_canteen) return false;
       if (state.excludeDark && r.is_delivery_only) return false;
+      if (state.fillOnly) {
+        // 吃饱判定：评过饱腹感按评分（≥3 算饱），没评过的饭/早饭类默认算饱
+        var sat = (effectiveReview(r) || {}).satiety;
+        var ok = sat > 0 ? (sat >= 3) : (r.type === "饭" || r.type === "早饭");
+        if (!ok) return false;
+      }
       return true;
     });
     base.forEach(function (r) { r._score = finalScore(r); });
@@ -567,6 +583,9 @@
   document.getElementById("excludeDark").addEventListener("change", function (e) {
     state.excludeDark = e.target.checked; render(); savePrefs();
   });
+  document.getElementById("fillOnly").addEventListener("change", function (e) {
+    state.fillOnly = e.target.checked; render(); savePrefs();
+  });
 
   // 行内两个入口：点店名 / 点「评价」按钮 → 弹窗（评分只能在弹窗里给，防手滑）
   document.getElementById("tbody").addEventListener("click", function (e) {
@@ -588,15 +607,15 @@
 
   // 导出我的评分（含四维与文字评价；0=撤销），配合「网页评分入库.bat」写入数据库
   document.getElementById("exportRatings").addEventListener("click", function () {
-    var lines = ["name,taste,env,service,value,text"], n = 0;
+    var lines = ["name,taste,env,service,value,satiety,text"], n = 0;
     RESTAURANTS.forEach(function (r) {
       var v = effectiveMine(r);
       var rev = effectiveReview(r) || {};
       if (v > 0 || state.reviews[r.name] != null || r.mine > 0) {
         var csvText = String(rev.text || "").replace(/"/g, '""');
         lines.push('"' + r.name.replace(/"/g, '""') + '",' + v + "," +
-          (rev.env || 0) + "," + (rev.service || 0) + "," + (rev.value || 0) +
-          ',"' + csvText + '"');
+          (rev.env || 0) + "," + (rev.service || 0) + "," + (rev.value || 0) + "," +
+          (rev.satiety || 0) + ',"' + csvText + '"');
         n++;
       }
     });
@@ -701,7 +720,7 @@
   state.reviews = loadReviews();
   state.originKey = (prefs.originKey && DORMS[prefs.originKey]) ? prefs.originKey : Object.keys(DORMS)[0];
   ["wRating", "wCost", "wDist", "wDelivery", "useDelivery", "excludeChains",
-   "excludeCanteens", "excludeDark", "foodType"].forEach(function (k) {
+   "excludeCanteens", "excludeDark", "fillOnly", "foodType"].forEach(function (k) {
     if (prefs[k] !== undefined) state[k] = prefs[k];
   });
   document.getElementById("wRating").value = state.wRating;
@@ -712,6 +731,7 @@
   document.getElementById("excludeChains").checked = state.excludeChains;
   document.getElementById("excludeCanteens").checked = state.excludeCanteens;
   document.getElementById("excludeDark").checked = state.excludeDark;
+  document.getElementById("fillOnly").checked = state.fillOnly;
   sel.value = state.originKey;
   Array.prototype.forEach.call(document.querySelectorAll(".presets button[data-type]"), function (b) {
     b.classList.toggle("active", b.getAttribute("data-type") === state.foodType);

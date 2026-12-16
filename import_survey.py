@@ -197,6 +197,7 @@ def cmd_web(src: Path) -> None:
                     "env": float(r["env"]) if pd.notna(r.get("env")) else 0,
                     "service": float(r["service"]) if pd.notna(r.get("service")) else 0,
                     "value": float(r["value"]) if pd.notna(r.get("value")) else 0,
+                    "satiety": float(r["satiety"]) if pd.notna(r.get("satiety")) else 0,
                     "text": str(r.get("text", "") or "") if pd.notna(r.get("text")) else "",
                 }
     def opt(row, *patterns):
@@ -239,6 +240,7 @@ def cmd_web(src: Path) -> None:
                 "env": num(r, "环境", "env"),
                 "service": num(r, "服务", "service"),
                 "value": num(r, "性价比", "value"),
+                "satiety": num(r, "饱腹", "satiety"),
                 "text": txt(r, "评价", "评语", "text", "comment"),
             }
             n_up += 1
@@ -247,8 +249,8 @@ def cmd_web(src: Path) -> None:
     rows = []
     for k, v in mine.items():
         rows.append({"name": k, "taste": v["taste"], "env": v["env"], "service": v["service"],
-                     "value": v["value"], "text": v["text"]})
-    out = pd.DataFrame(rows, columns=["name", "taste", "env", "service", "value", "text"])
+                     "value": v["value"], "satiety": v["satiety"], "text": v["text"]})
+    out = pd.DataFrame(rows, columns=["name", "taste", "env", "service", "value", "satiety", "text"])
     MY_RATINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
     out.to_csv(MY_RATINGS_FILE, index=False, encoding="utf-8-sig")
     print(f"\n完成：更新 {n_up} 条、撤销 {n_del} 条、跳过 {n_bad} 条 → {MY_RATINGS_FILE}（快照共 {len(mine)} 店）")

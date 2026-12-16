@@ -10,6 +10,7 @@ import pandas as pd
 from config import (
     CANTEEN_KEYWORDS,
     CHAIN_KEYWORDS,
+    COST_ANCHORS,
     COST_BEST,
     COST_WORST,
     DELIVERY_ONLY_KEYWORDS,
@@ -19,6 +20,7 @@ from config import (
     DORMS,
     EXCLUDE_CANTEENS,
     EXCLUDE_CHAINS,
+    SATIETY_BASE,
     SCHOOL_LOCATION,
     TYPE_BREAKFAST,
     TYPE_DESSERT,
@@ -142,6 +144,7 @@ def load_my_ratings() -> dict:
             "env": float(r["env"]) if pd.notna(r.get("env")) else 0,
             "service": float(r["service"]) if pd.notna(r.get("service")) else 0,
             "value": float(r["value"]) if pd.notna(r.get("value")) else 0,
+            "satiety": float(r["satiety"]) if pd.notna(r.get("satiety")) else 0,
             "text": str(r.get("text", "") or "" if pd.notna(r.get("text")) else ""),
         }
     return out
@@ -233,10 +236,17 @@ def is_canteen(name: str, category: str) -> bool:
 def score_row(row: pd.Series, school_lng: float, school_lat: float) -> pd.Series:
     dist = haversine(row["lng"], row["lat"], school_lng, school_lat)
     rating_score = taste_score(row["rating"], row.get("crowd", 0.0), row.get("mine", 0.0))
-    if row["cost"] <= 0:
+    cost = row["cost"]
+    if cost <= 0:
         cost_score = 0.5
     else:
-        cost_score = max(0.0, min(1.0, (COST_WORST - row["cost"]) / (COST_WORST - COST_BEST)))
+        # 价格分两步：按饱腹感折算成"等效价格"（吃不饱的便宜是假便宜），
+        # 再按品类基准线归一（饭和零食各用各的尺子）
+        rev = row["my_review"] if isinstance(row.get("my_review"), dict) else {}
+        satiety = float(rev.get("satiety") or 0)
+        adj = cost * SATIETY_BASE / satiety if satiety > 0 else cost
+        best, worst = COST_ANCHORS.get(row["food_type"], (COST_BEST, COST_WORST))
+        cost_score = max(0.0, min(1.0, (worst - adj) / (worst - best)))
     dist_score = max(0.0, 1.0 - dist / 2000.0)
     final = (
         W_RATING * rating_score
