@@ -10,6 +10,7 @@ import pandas as pd
 from config import (
     CANTEEN_KEYWORDS,
     CHAIN_KEYWORDS,
+    JUNK_KEYWORDS,
     COST_ANCHORS,
     COST_BEST,
     COST_WORST,
@@ -298,6 +299,7 @@ def main() -> None:
     df = df.join(df.apply(lambda r: score_row(r, school_lng, school_lat), axis=1))
     df["is_chain"] = df["name"].apply(lambda n: any(k in n for k in CHAIN_KEYWORDS))
     df["is_canteen"] = df.apply(lambda r: is_canteen(r["name"], r["category"]), axis=1)
+    df = df[~df["name"].fillna("").apply(lambda n: any(k in n for k in JUNK_KEYWORDS))].reset_index(drop=True)
     df = df.sort_values("score", ascending=False).reset_index(drop=True)
 
     CLEAN_DIR.mkdir(parents=True, exist_ok=True)

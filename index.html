@@ -183,6 +183,7 @@
   <header>
     <h1>松江大学城美食推荐</h1>
     <p>拖动权重、勾选因素，榜单实时重算。数据来源：高德地图 POI，共 <span id="total">0</span> 家店。更新数据：双击项目里的「更新数据.bat」。</p>
+    <p>配套材料：<a href="report.html">业务分析报告</a>（高德千舆生成） · <a href="poi_stats.xlsx">POI 分类统计</a> · <a href="https://github.com/hreedd/songjiang-food-map">代码仓库</a></p>
   </header>
 
   <div class="card">
@@ -279,7 +280,7 @@
 
 <button class="backtop" id="backtop" title="从高德/美团回来后点这里">返回</button>
 
-<script src="data.js?v=c3170936"></script>
+<script src="data.js?v=edc6e938"></script>
 <script>
 (function () {
   var COST_MIN = 15, COST_MAX = 80, DIST_MAX = 2000, SATIETY_BASE = 3;
@@ -851,5 +852,8 @@
   render();
 })();
 </script>
+<script>window.AI_CONFIG = { enabled: true, provider: "precomputed" };</script>
+<script src="ai_poi.js"></script>
+<script src="ai.js"></script>
 </body>
 </html>

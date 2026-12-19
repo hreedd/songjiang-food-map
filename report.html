@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-html-theme="soft">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- HTML_THEME_CSS_START -->
+<style data-html-theme-kit>
+/* Shared page chrome; business/legend colors must keep their semantic meaning. */
+:root, :root[data-html-theme="standard"] {
+  color-scheme: light;
+  --html-theme-bg: #f5f7fa;
+  --html-theme-surface: #ffffff;
+  --html-theme-surface-alt: #eef3f9;
+  --html-theme-text: #1e293b;
+  --html-theme-muted: #596b82;
+  --html-theme-border: #d7e0eb;
+  --html-theme-accent: #1967d2;
+  --html-theme-on-accent: #ffffff;
+}
+:root[data-html-theme="soft"] {
+  color-scheme: light;
+  --html-theme-bg: #f1f3f5;
+  --html-theme-surface: #ffffff;
+  --html-theme-surface-alt: #edf1f5;
+  --html-theme-text: #243044;
+  --html-theme-muted: #667386;
+  --html-theme-border: #d7dee7;
+  --html-theme-accent: #1967d2;
+  --html-theme-on-accent: #ffffff;
+}
+:root[data-html-theme="dark"] {
+  color-scheme: dark;
+  --html-theme-bg: #111a26;
+  --html-theme-surface: #1b2839;
+  --html-theme-surface-alt: #26374b;
+  --html-theme-text: #e8eef6;
+  --html-theme-muted: #b1c1d5;
+  --html-theme-border: #42546b;
+  --html-theme-accent: #94bdff;
+  --html-theme-on-accent: #112849;
+}
+.html-theme-controls {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px;
+  flex: 0 0 auto; padding: 3px; border: 1px solid var(--html-theme-border);
+  border-radius: 9px; background: var(--html-theme-surface);
+  color: var(--html-theme-text); vertical-align: middle;
+}
+.html-theme-controls[hidden] { display: none !important; }
+.html-theme-controls button[data-html-theme-choice] {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 30px; padding: 4px 8px; margin: 0; border: 1px solid transparent;
+  border-radius: 6px; background: transparent; color: var(--html-theme-muted);
+  font: 500 12px/1.25 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  cursor: pointer; white-space: nowrap; box-shadow: none;
+}
+.html-theme-controls button[data-html-theme-choice]:hover {
+  background: var(--html-theme-surface-alt); color: var(--html-theme-text);
+}
+.html-theme-controls button[data-html-theme-choice][aria-pressed="true"] {
+  background: var(--html-theme-surface-alt); color: var(--html-theme-accent);
+  border-color: var(--html-theme-border); font-weight: 700;
+}
+.html-theme-controls button[data-html-theme-choice]:focus-visible {
+  outline: 2px solid var(--html-theme-accent); outline-offset: 2px;
+}
+.html-theme-swatch { width: 9px; height: 9px; border: 1px solid #8796a8; border-radius: 50%; }
+[data-html-theme-choice="standard"] .html-theme-swatch { background: #fff; }
+[data-html-theme-choice="soft"] .html-theme-swatch { background: #d1d6dc; }
+[data-html-theme-choice="dark"] .html-theme-swatch { background: #24364c; }
+.html-theme-controls [data-html-theme-status] { max-width: 230px; font-size: 12px; }
+.html-theme-controls [data-html-theme-status]:empty { display: none; }
+@media (pointer: coarse) {
+  .html-theme-controls button[data-html-theme-choice] { min-height: 40px; }
+}
+@media print { .html-theme-controls { display: none; } }
+</style>
+<!-- HTML_THEME_CSS_END -->
+<!-- HTML_THEME_JS_START -->
+<script data-html-theme-kit>
+/* Inline before page scripts. No storage, SDK loading, or map reconstruction. */
+(function (global) {
+  'use strict';
+  if (global.HTMLTheme) return;
+  var styles = {standard: 'amap://styles/normal', soft: 'amap://styles/whitesmoke', dark: 'amap://styles/dark'};
+  var maps = new Set();
+  var current = 'soft';
+  var failure = '';
+  var doc = global.document;
+
+  function syncControls() {
+    doc.documentElement.setAttribute('data-html-theme', current);
+    doc.querySelectorAll('[data-html-theme-choice]').forEach(function (button) {
+      button.setAttribute('aria-pressed', String(button.getAttribute('data-html-theme-choice') === current));
+    });
+    doc.querySelectorAll('[data-html-theme-status]').forEach(function (status) { status.textContent = failure; });
+  }
+
+  function styleMap(map) {
+    try { map.setMapStyle(styles[current]); }
+    catch (_) { failure = '底图主题切换失败，请重试；业务数据已保留。'; }
+  }
+
+  function setTheme(theme) {
+    if (!Object.prototype.hasOwnProperty.call(styles, theme)) return false;
+    current = theme;
+    failure = '';
+    maps.forEach(styleMap);
+    syncControls();
+    doc.dispatchEvent(new CustomEvent('htmlthemechange', {detail: {theme: current, mapStyle: styles[current]}}));
+    return !failure;
+  }
+
+  global.HTMLTheme = Object.freeze({
+    setTheme: setTheme,
+    mountMapControls: function (host) {
+      var source = doc.querySelector('[data-map-theme-controls]');
+      if (!source) return function () {};
+      var controls = source.cloneNode(true);
+      controls.removeAttribute('data-map-theme-controls');
+      controls.setAttribute('data-map-tools-theme', '');
+      controls.hidden = false;
+      host.appendChild(controls);
+      syncControls();
+      return function () { controls.remove(); };
+    },
+    bindMap: function (map) {
+      if (!map || typeof map.setMapStyle !== 'function') throw new TypeError('HTMLTheme.bindMap requires a map instance');
+      maps.add(map);
+      styleMap(map);
+      syncControls();
+      return function () { maps.delete(map); };
+    },
+    unbindMap: function (map) { maps.delete(map); }
+  });
+  // Always start in soft, including sandboxed iframe/file previews without storage.
+  syncControls();
+  doc.addEventListener('click', function (event) {
+    var button = event.target.closest && event.target.closest('button[data-html-theme-choice]');
+    if (button && button.closest('[data-html-theme-controls]')) setTheme(button.getAttribute('data-html-theme-choice'));
+  }, true); // Capture before MapTools stops clicks from reaching the map.
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', syncControls, {once: true});
+})(window);
+</script>
+<!-- HTML_THEME_JS_END -->
+<title>松江大学城学生餐饮消费业务分析报告</title>
+<style>
+:root{--accent:#2f6fed;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--html-theme-bg);color:var(--html-theme-text);font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;line-height:1.7;}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 20px 64px;}
+header.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;padding:28px 0 8px;}
+h1{font-size:26px;line-height:1.4;}
+.sub{color:var(--html-theme-muted);font-size:13px;margin-top:6px;}
+.toolbar{display:flex;align-items:center;gap:8px;}
+section{background:var(--html-theme-surface);border:1px solid var(--html-theme-border);border-radius:12px;padding:22px 24px;margin-top:20px;}
+h2{font-size:19px;margin-bottom:6px;display:flex;align-items:center;gap:8px;}
+h2 .no{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:var(--accent);color:#fff;font-size:14px;flex:none;}
+h3{font-size:15px;margin:16px 0 8px;}
+p{margin:8px 0;font-size:14px;}
+.muted{color:var(--html-theme-muted);}
+.small{font-size:12.5px;}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0 4px;}
+.kpi{background:var(--html-theme-surface-alt);border:1px solid var(--html-theme-border);border-radius:10px;padding:12px 14px;}
+.kpi .v{font-size:22px;font-weight:700;color:var(--accent);}
+.kpi .l{font-size:12.5px;color:var(--html-theme-muted);margin-top:2px;}
+.callout{border-left:4px solid var(--accent);background:var(--html-theme-surface-alt);padding:10px 14px;border-radius:0 8px 8px 0;margin:12px 0;font-size:14px;}
+.warn{border-left-color:#e6a23c;}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:13.5px;}
+th,td{border:1px solid var(--html-theme-border);padding:7px 10px;text-align:left;}
+th{background:var(--html-theme-surface-alt);font-weight:600;}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;}
+.bars{margin:12px 0;}
+.bar-row{display:grid;grid-template-columns:130px 1fr 150px;align-items:center;gap:10px;margin:7px 0;font-size:13px;}
+.bar-track{background:var(--html-theme-surface-alt);border:1px solid var(--html-theme-border);border-radius:6px;height:20px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:6px 0 0 6px;background:var(--accent);min-width:2px;}
+.bar-fill.alt{background:#5b8def;}
+.bar-fill.warm{background:#e6a23c;}
+.bar-fill.green{background:#3aa675;}
+.bar-val{color:var(--html-theme-muted);font-variant-numeric:tabular-nums;text-align:right;}
+.stack{display:flex;height:34px;border-radius:8px;overflow:hidden;border:1px solid var(--html-theme-border);margin:12px 0;}
+.stack div{display:flex;align-items:center;justify-content:center;color:#fff;font-size:12.5px;white-space:nowrap;overflow:hidden;}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--html-theme-muted);margin-bottom:6px;}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;}
+.advice{border:1px solid var(--html-theme-border);border-radius:10px;padding:14px 16px;margin:12px 0;background:var(--html-theme-surface-alt);}
+.advice b.t{color:var(--accent);font-size:15px;}
+.advice p{font-size:13.5px;}
+ul{margin:6px 0 6px 20px;font-size:13.5px;}
+li{margin:4px 0;}
+footer{margin-top:26px;color:var(--html-theme-muted);font-size:12px;text-align:center;}
+@media (max-width:640px){
+ .bar-row{grid-template-columns:96px 1fr 110px;}
+ h1{font-size:21px;}
+ section{padding:16px 14px;}
+ .wrap{padding:14px 12px 48px;}
+}
+</style>
+</head>
+<body>
+<!-- HTML_THEME_CONTROLS_START -->
+<div class="html-theme-controls" data-html-theme-controls role="group" aria-label="页面主题">
+  <button type="button" data-html-theme-choice="soft" aria-pressed="true"><span class="html-theme-swatch" aria-hidden="true"></span>浅灰</button>
+  <button type="button" data-html-theme-choice="standard" aria-pressed="false"><span class="html-theme-swatch" aria-hidden="true"></span>标准</button>
+  <button type="button" data-html-theme-choice="dark" aria-pressed="false"><span class="html-theme-swatch" aria-hidden="true"></span>深色</button>
+  <span data-html-theme-status role="status" aria-live="polite"></span>
+</div>
+<!-- HTML_THEME_CONTROLS_END -->
+<div class="wrap">
+<header class="top">
+ <div>
+  <h1>松江大学城学生餐饮消费业务分析报告</h1>
+  <div class="sub">范围：文汇路一带 · 8个宿舍区各2公里覆盖区并集 ｜ 门店与价格快照：2026-12-19 ｜ 面向：区域餐饮商家</div>
+ </div>
+ <div class="toolbar" id="theme-slot"></div>
+</header>
+
+<section id="summary">
+ <h2><span class="no">0</span>执行摘要</h2>
+ <div class="kpis">
+  <div class="kpi"><div class="v">1,657</div><div class="l">餐饮门店（去重合并后）</div></div>
+  <div class="kpi"><div class="v">29 元</div><div class="l">人均消费中位数（1,223家有值）</div></div>
+  <div class="kpi"><div class="v">44.3%</div><div class="l">人均 ≤25 元门店占比</div></div>
+  <div class="kpi"><div class="v">53.7%</div><div class="l">正餐类门店占比（中餐+异国）</div></div>
+  <div class="kpi"><div class="v">7.8%</div><div class="l">外卖明确支持占比（确认下限）</div></div>
+ </div>
+ <div class="callout">供给以学生价位为主体：人均25元以内门店占44.3%，中位数29元；但均值被少数高价门店拉高（原始均值74.1元，剔除15家200元以上门店后为42.5元），<b>看中位数比看均值更接近学生真实消费带</b>。</div>
+ <div class="callout warn">外卖口径受限：平台仅能确认129家门店带「外卖服务」标签（7.8%），其余1,528家为<b>未知</b>而非「不支持」。真实外卖渗透率显著高于该确认下限，本报告不据此估计整体渗透率。</div>
+</section>
+
+<section id="scope">
+ <h2><span class="no">1</span>分析范围与数据口径</h2>
+ <ul>
+  <li><b>空间范围</b>：松江大学城一期、二期、三期、四期、五期学生公寓，上海对外经贸大学学生公寓、东华大学松江校区学生公寓、上海工程技术大学六期宿舍，共8个宿舍区各2公里圆形范围的并集（第8个点位经确认为工程大六期宿舍）。</li>
+  <li><b>门店口径</b>：高德POI餐饮全品类统计返回1,687条原始记录；按POI ID去重（-20条）并合并9组同名重复记录（-10条）后计<b>1,657家</b>。无门店后缀的通用名（如「兰州牛肉面」「沙县小吃」「肯德基」）视为不同门店保留，未做合并。</li>
+  <li><b>价格口径</b>：高德门店详情人均消费（元/人），2026-12-19快照；1,223家有值（覆盖率73.8%），434家缺失（223家平台未提供、211家详情未匹配）。缺失不按0计，价格统计仅基于有值门店。</li>
+  <li><b>外卖口径</b>：以门店展示标签含「外卖服务」为「支持」；平台订餐标记在全部匹配门店中均为0、无区分度，不作「不支持」依据；其余为「未知」。</li>
+  <li><b>时间说明</b>：门店与价格均为当日快照，非长期经营数据；高级客流类数据存在约2天更新延迟，本报告未使用客流数据。</li>
+ </ul>
+</section>
+
+<section id="category">
+ <h2><span class="no">2</span>品类分布：正餐占一半，平价小吃快餐是第二梯队</h2>
+ <p class="muted small">按业务品类归组，n=1,657家；占比按门店数计算。</p>
+ <div class="bars" id="cat-bars"></div>
+ <table>
+  <thead><tr><th>品类</th><th class="num">门店数</th><th class="num">占比</th><th class="num">人均中位数（元）</th><th class="num">≤25元占比*</th></tr></thead>
+  <tbody id="cat-table"></tbody>
+ </table>
+ <p class="small muted">* ≤25元占比按该品类中有人均价的门店计算；各品类价格样本量见「数据缺口」。</p>
+ <div class="callout">正餐（中餐800家+异国料理89家）合计占53.7%，是供给主力；小吃早点（泛类）327家+快餐小吃149家合计28.7%，构成学生日常高频消费的第二梯队。甜品专门店仅12家（0.7%），下午茶供给更多由咖啡101家、饮品冷饮86家、烘焙50家承担。</div>
+</section>
+
+<section id="price">
+ <h2><span class="no">3</span>价格带分布：25元以内是最大消费带</h2>
+ <p class="muted small">n=1,223家有人均价门店；价格带按左开右闭区间划分。</p>
+ <div class="bars" id="price-bars"></div>
+ <div class="kpis">
+  <div class="kpi"><div class="v">19 / 29 / 59</div><div class="l">P25 / 中位数 / P75（元）</div></div>
+  <div class="kpi"><div class="v">42.5 元</div><div class="l">剔除200元以上后均值</div></div>
+  <div class="kpi"><div class="v">74.1 元</div><div class="l">原始均值（受极端值抬升）</div></div>
+  <div class="kpi"><div class="v">15 家</div><div class="l">人均200元以上（含1家30,800元异常原值）</div></div>
+ </div>
+ <div class="callout">≤25元合计542家（44.3%），25–40元258家（21.1%）：<b>约三分之二的有价门店人均在40元以内</b>。60元以上合计296家（24.2%），主要为聚餐型正餐与异国料理，与学生日常消费带明显分层。</div>
+ <p>分品类看：快餐小吃中位21元（60.9%在25元内）、饮品冷饮中位18元（76.3%在25元内）最贴近学生预算；正餐·中餐中位32元，内部分化大（39.6%在25元内）；异国料理中位77元、茶饮茶馆中位84元，属聚餐/社交场景供给。</p>
+</section>
+
+<section id="delivery">
+ <h2><span class="no">4</span>外卖渗透：确认下限7.8%，真实渗透无法从平台数据判定</h2>
+ <div class="legend"><span><span class="dot" style="background:#3aa675"></span>明确支持（外卖服务标签）</span><span><span class="dot" style="background:#c0c4cc"></span>未知（无权威标记）</span></div>
+ <div class="stack">
+  <div style="width:7.8%;background:#3aa675">7.8%</div>
+  <div style="width:92.2%;background:#c0c4cc;color:#444">未知 92.2%（1,528家）</div>
+ </div>
+ <table>
+  <thead><tr><th>品类</th><th class="num">门店数</th><th class="num">明确支持外卖</th><th class="num">确认支持率</th></tr></thead>
+  <tbody id="del-table"></tbody>
+ </table>
+ <div class="callout warn"><b>口径警示</b>：「未知」不等于「不支持」。平台订餐标记无区分度（全部为0），外卖判定只能依赖正向服务标签，因此7.8%是<b>确认下限</b>，不能解读为「九成门店不做外卖」。可以确认的事实是：带外卖标签的129家门店人均中位数仅21元（123家有价），<b>平价快餐小吃与烘焙类的外卖标签确认率最高（约10%）</b>，外卖供给明显集中在学生平价段。</div>
+</section>
+
+<section id="advice">
+ <h2><span class="no">5</span>给商家的三条建议</h2>
+ <div class="advice">
+  <b class="t">① 把主力套餐锚定在15–25元，晚市保留30–40元聚餐档</b>
+  <p>依据：有价门店中15–25元是最大价格带（354家、28.9%），≤25元合计44.3%，整体中位数29元。学生日常单人餐建议以「主食+饮品」组合锚定25元以内；正餐商家可在晚市和周末保留30–40元双人/多人套餐，承接占比21.1%的25–40元消费带，避免全店定价挤入60元以上聚餐段与学生日常需求脱节。</p>
+ </div>
+ <div class="advice">
+  <b class="t">② 补齐外卖服务标识，主攻宿舍晚高峰与拼单场景</b>
+  <p>依据：仅7.8%门店有权威「外卖服务」标签，而带标签门店人均中位数21元、快餐小吃与烘焙确认率最高（约10%）。已做外卖的商家应完善平台服务标签与线上菜单（当前大量门店外卖状态「未知」，等于在线上选店场景里不可见）；尚未上线的平价快餐、小吃、烘焙商家优先补齐外卖渠道，面向8个宿舍区做拼单满减与晚间时段配送。</p>
+ </div>
+ <div class="advice">
+  <b class="t">③ 用「平价甜品+下午茶组合」切入供给薄弱时段</b>
+  <p>依据：甜品专门店仅12家（0.7%），而咖啡101家、饮品冷饮86家、烘焙50家已具备下午茶客流基础；饮品冷饮76.3%在25元内、休闲餐饮81.8%在25元内。咖啡/饮品/烘焙商家可加推15–25元「饮品+小份甜点」下午茶组合，避开正餐时段的红海竞争；正餐商家不必转型，但可在14–17点闲时上架小份甜品饮品，摊薄租金人力成本。</p>
+ </div>
+</section>
+
+<section id="gaps">
+ <h2><span class="no">6</span>数据缺口与使用限制</h2>
+ <ul>
+  <li><b>价格覆盖73.8%</b>：434家无人均价（223家平台未提供、211家详情未匹配，其中1家POI ID格式异常）。价格带分布仅代表有值门店，缺失门店可能偏向小型档口，实际低价占比可能被低估。</li>
+  <li><b>外卖渗透无法整体量化</b>：仅有正向标签口径，1,528家未知；如需真实渗透率，需接入外卖平台经营数据或实地核验。</li>
+  <li><b>极端值</b>：1家门店人均30,800元为平台原值（疑似宴会/包场类目），已保留在原始统计中并单独披露；剔除200元以上15家后均值42.5元。分品类中位数不受极端值影响。</li>
+  <li><b>小样本品类</b>：甜品（12家）、休闲餐饮（11家）价格样本极小，其价格结论仅作方向参考。</li>
+  <li><b>通用名门店</b>：「兰州牛肉面」「沙县小吃」等无后缀同名记录按不同门店保留，若实为同店重复记录，门店总数略有高估。</li>
+  <li><b>快照数据</b>：本报告为2026-12-19单日快照，不含销量、客流与季节性变化；寒暑假与开学季结构可能明显不同。暂停营业门店以平台标记为准，未单独剔除。</li>
+ </ul>
+ <p class="small muted">数据来源：高德POI分类统计（餐饮65个分类编码，宿舍区并集围栏）、高德门店详情人均消费与展示标签（经数据查询执行器批量核验）。本报告仅包含聚合统计，不含门店明细、坐标与地址。</p>
+</section>
+
+<footer>松江大学城学生餐饮消费业务分析 · 数据快照 2026-12-19 · 仅供经营参考</footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+var DATA={
+ groups:[
+  {name:"正餐·中餐",count:800,pct:48.3,median:32.0,le25:39.6,nprice:561},
+  {name:"小吃早点(泛类)",count:327,pct:19.7,median:26.0,le25:49.8,nprice:241},
+  {name:"快餐小吃",count:149,pct:9.0,median:21.0,le25:60.9,nprice:110},
+  {name:"咖啡",count:101,pct:6.1,median:23.0,le25:53.3,nprice:92},
+  {name:"正餐·异国料理",count:89,pct:5.4,median:77.0,le25:10.1,nprice:69},
+  {name:"饮品冷饮",count:86,pct:5.2,median:18.0,le25:76.3,nprice:59},
+  {name:"烘焙糕饼",count:50,pct:3.0,median:33.0,le25:34.1,nprice:41},
+  {name:"茶饮茶馆",count:32,pct:1.9,median:84.0,le25:11.1,nprice:27},
+  {name:"甜品",count:12,pct:0.7,median:27.5,le25:50.0,nprice:12},
+  {name:"休闲餐饮",count:11,pct:0.7,median:18.0,le25:81.8,nprice:11}
+ ],
+ bands:[
+  {label:"≤15元",count:188,pct:15.4},
+  {label:"15–25元",count:354,pct:28.9},
+  {label:"25–40元",count:258,pct:21.1},
+  {label:"40–60元",count:127,pct:10.4},
+  {label:"60–100元",count:182,pct:14.9},
+  {label:"100元以上",count:114,pct:9.3}
+ ],
+ delivery:[
+  {name:"正餐·中餐",n:800,sup:64,pct:8.0},
+  {name:"小吃早点(泛类)",n:327,sup:25,pct:7.6},
+  {name:"快餐小吃",n:149,sup:15,pct:10.1},
+  {name:"咖啡",n:101,sup:6,pct:5.9},
+  {name:"正餐·异国料理",n:89,sup:6,pct:6.7},
+  {name:"饮品冷饮",n:86,sup:6,pct:7.0},
+  {name:"烘焙糕饼",n:50,sup:5,pct:10.0},
+  {name:"茶饮茶馆",n:32,sup:1,pct:3.1},
+  {name:"甜品",n:12,sup:1,pct:8.3},
+  {name:"休闲餐饮",n:11,sup:0,pct:0.0}
+ ]
+};
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+function barRow(label,pct,maxPct,valText,fillCls){
+ var row=el("div","bar-row");
+ row.appendChild(el("span",null,label));
+ var track=el("div","bar-track");
+ var fill=el("div","bar-fill"+(fillCls?" "+fillCls:""));
+ fill.style.width=Math.max(pct/maxPct*100,0.8)+"%";
+ track.appendChild(fill);row.appendChild(track);
+ row.appendChild(el("span","bar-val",valText));
+ return row;
+}
+function render(){
+ var cb=document.getElementById("cat-bars");cb.textContent="";
+ var maxCat=DATA.groups[0].pct;
+ DATA.groups.forEach(function(g){cb.appendChild(barRow(g.name,g.pct,maxCat,g.count+"家 · "+g.pct+"%",g.name.indexOf("正餐")===0?"":"alt"));});
+ var ct=document.getElementById("cat-table");ct.textContent="";
+ DATA.groups.forEach(function(g){
+  var tr=el("tr");
+  tr.appendChild(el("td",null,g.name));
+  tr.appendChild(el("td","num",String(g.count)));
+  tr.appendChild(el("td","num",g.pct+"%"));
+  tr.appendChild(el("td","num",g.median.toFixed(1)));
+  tr.appendChild(el("td","num",g.le25+"%（n="+g.nprice+"）"));
+  ct.appendChild(tr);
+ });
+ var pb=document.getElementById("price-bars");pb.textContent="";
+ var maxBand=Math.max.apply(null,DATA.bands.map(function(b){return b.pct;}));
+ DATA.bands.forEach(function(b,i){pb.appendChild(barRow(b.label,b.pct,maxBand,b.count+"家 · "+b.pct+"%",i<2?"green":(i<3?"alt":"warm")));});
+ var dt=document.getElementById("del-table");dt.textContent="";
+ DATA.delivery.forEach(function(d){
+  var tr=el("tr");
+  tr.appendChild(el("td",null,d.name));
+  tr.appendChild(el("td","num",String(d.n)));
+  tr.appendChild(el("td","num",String(d.sup)));
+  tr.appendChild(el("td","num",d.pct.toFixed(1)+"%"));
+  dt.appendChild(tr);
+ });
+ var total=el("tr");
+ total.appendChild(el("td",null,"合计"));
+ total.appendChild(el("td","num","1657"));
+ total.appendChild(el("td","num","129"));
+ total.appendChild(el("td","num","7.8%"));
+ dt.appendChild(total);
+}
+if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",render);}else{render();}
+})();
+</script>
+</body>
+</html>
