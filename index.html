@@ -148,6 +148,23 @@
   }
   .btn-export:hover { border-color: var(--accent); color: var(--accent); }
   .count { color: var(--muted); font-size: 13px; }
+  /* 评价本站：通栏高亮横幅 */
+  #feedback { padding: 0; overflow: hidden; }
+  #feedback summary {
+    list-style: none; cursor: pointer;
+    background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff;
+    font-size: 15px; font-weight: 600;
+    padding: 15px 18px;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  #feedback summary::-webkit-details-marker { display: none; }
+  #feedback summary:hover { filter: brightness(1.06); }
+  #feedback summary::after {
+    content: "点开填写 ▾"; font-size: 12px; font-weight: 500;
+    background: rgba(255, 255, 255, .2); padding: 5px 12px; border-radius: 999px; white-space: nowrap;
+  }
+  #feedback details[open] summary::after { content: "收起 ▴"; }
+  #feedback .fb-body { padding: 2px 18px 18px; }
   thead th.sorted-h { color: var(--accent); }
   .table-scroll { overflow-x: auto; border-radius: 12px; }
   table { width: 100%; min-width: 880px; border-collapse: collapse; background: var(--card); border-radius: 12px; overflow: hidden; }
@@ -259,10 +276,12 @@
 
   <div class="card" id="feedback">
     <details>
-      <summary style="cursor:pointer;font-weight:600">试用后，评价一下本站（点开填写，匿名 1 分钟）</summary>
-      <p style="margin:10px 0 12px;color:var(--muted);font-size:13px">吐槽尽管来，每条我们都会看。</p>
-      <iframe src="https://v.wjx.cn/vm/P8pMD9T.aspx" title="网站体验调查" loading="lazy"
-        style="width:100%;height:640px;border:1px solid var(--border);border-radius:8px"></iframe>
+      <summary>试用后，评价一下本站（匿名 1 分钟）</summary>
+      <div class="fb-body">
+        <p style="margin:12px 0 12px;color:var(--muted);font-size:13px">吐槽尽管来，每条我们都会看。</p>
+        <iframe src="https://v.wjx.cn/vm/P8pMD9T.aspx" title="网站体验调查" loading="lazy"
+          style="width:100%;height:640px;border:1px solid var(--border);border-radius:8px"></iframe>
+      </div>
     </details>
   </div>
 
