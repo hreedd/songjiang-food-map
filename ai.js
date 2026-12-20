@@ -64,8 +64,8 @@
   function boot() {
     var st = document.createElement("style");
     st.textContent = [
-      ".ai-fab{position:fixed;left:16px;bottom:16px;z-index:99;border:0;border-radius:22px;padding:10px 16px;background:#2563eb;color:#fff;font-size:14px;box-shadow:0 4px 14px rgba(37,99,235,.35);cursor:pointer}",
-      ".ai-panel{position:fixed;left:16px;bottom:72px;z-index:100;width:min(360px,calc(100vw - 32px));background:#fff;border:1px solid #e5e7eb;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);display:none;flex-direction:column;overflow:hidden}",
+      ".ai-fab{display:inline-flex;align-items:center;gap:4px;border:0;border-radius:999px;padding:9px 15px;background:#dbeafe;color:#2563eb;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}",
+      ".ai-panel{position:fixed;right:16px;top:62px;z-index:100;width:min(360px,calc(100vw - 32px));background:#fff;border:1px solid #e5e7eb;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);display:none;flex-direction:column;overflow:hidden}",
       ".ai-panel.open{display:flex}",
       ".ai-head{padding:10px 14px;border-bottom:1px solid #eee;font-weight:600;display:flex;justify-content:space-between;align-items:center}",
       ".ai-body{padding:12px 14px;max-height:50vh;overflow:auto;font-size:13px;line-height:1.7}",
@@ -82,7 +82,7 @@
 
     var fab = document.createElement("button");
     fab.className = "ai-fab";
-    fab.textContent = "AI 选店顾问";
+    fab.textContent = "✦ AI 选店";
     var panel = document.createElement("div");
     panel.className = "ai-panel";
     panel.innerHTML =
@@ -99,7 +99,7 @@
       '<div id="ai-ans"></div>' +
       "</div>" +
       '<div class="ai-inputrow"><input id="ai-q" placeholder="想吃什么？随便问"><button id="ai-go">问问</button></div>';
-    document.body.appendChild(fab);
+    (document.getElementById("headerActions") || document.body).appendChild(fab);
     document.body.appendChild(panel);
 
     var ans = panel.querySelector("#ai-ans");

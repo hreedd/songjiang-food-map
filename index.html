@@ -19,8 +19,35 @@
     overflow-wrap: anywhere;
   }
   .wrap { max-width: 880px; margin: 0 auto; padding: 24px 16px 150px; }
-  header h1 { margin: 0 0 4px; font-size: 22px; font-weight: 700; letter-spacing: .5px; }
-  header p { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
+  header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 18px; }
+  header h1 { margin: 0 0 2px; font-size: 22px; font-weight: 700; letter-spacing: .5px; white-space: nowrap; }
+  header p { margin: 0; color: var(--muted); font-size: 13px; }
+  .header-actions { display: flex; gap: 8px; align-items: center; flex: none; }
+  .icon-btn {
+    width: 36px; height: 36px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--card); font-size: 17px; cursor: pointer; color: var(--muted);
+    display: inline-flex; align-items: center; justify-content: center; line-height: 1;
+  }
+  .icon-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .more-sheet {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 60;
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+  .more-sheet[hidden] { display: none; }
+  .more-inner {
+    width: min(560px, 100%); background: var(--card); border-radius: 16px 16px 0 0;
+    padding: 18px 18px 28px; max-height: 82vh; overflow: auto;
+  }
+  .more-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .more-head a { color: var(--accent); cursor: pointer; text-decoration: none; font-size: 14px; }
+  .more-group { color: var(--muted); font-size: 12px; margin: 14px 0 8px; }
+  .more-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 13px 14px; border: 1px solid var(--border); border-radius: 10px;
+    margin-bottom: 8px; text-decoration: none; color: var(--text); font-size: 14px; background: #fff;
+  }
+  .more-item::after { content: "›"; color: var(--muted); font-size: 18px; }
+  .more-actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .card {
     background: var(--card); border: 1px solid var(--border);
     border-radius: 12px; padding: 16px 18px; margin-bottom: 16px;
@@ -119,7 +146,7 @@
   .sc-actions { display: flex; align-items: center; gap: 8px; }
   .sc-actions .btn-review, .sc-actions .btn-fav { margin-left: 0; }
   .backtop {
-    position: fixed; right: 20px; top: 45%; z-index: 50;
+    position: fixed; right: 20px; bottom: 24px; z-index: 50;
     padding: 10px 16px; font-size: 14px; border: none; border-radius: 999px;
     background: var(--accent); color: #fff; cursor: grab;
     box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
@@ -317,6 +344,8 @@
     .mobile-only { display: inline-block; margin-left: 6px; vertical-align: middle; }
     .meta-mobile { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
     .col-cost, .col-rate, .col-crowd, .col-dist, .col-delivery, .col-grade { display: none; }
+    header h1 { font-size: 19px; }
+    header .ai-fab { padding: 8px 11px !important; font-size: 12px !important; }
     .store-card { padding: 14px 14px; }
     .sc-photo { width: 64px; height: 64px; }
     .sc-rank { padding-top: 14px; font-size: 15px; }
@@ -330,9 +359,13 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>松江大学城美食推荐</h1>
-    <p>拖动权重、组合筛选，榜单实时重算。数据来源：高德地图 POI，共 <span id="total">0</span> 家店。</p>
-    <p>配套材料：<a href="report.html">业务分析报告</a>（高德千舆生成） · <a href="poi_stats.xlsx">POI 分类统计</a> · <a href="https://github.com/hreedd/songjiang-food-map">代码仓库</a></p>
+    <div>
+      <h1>松江大学城美食推荐</h1>
+      <p>高德 POI · <span id="resultCount"></span></p>
+    </div>
+    <div class="header-actions" id="headerActions">
+      <button type="button" class="icon-btn" id="moreBtn" title="更多与设置">⋯</button>
+    </div>
   </header>
 
   <div class="controlbar">
@@ -351,29 +384,6 @@
         <button data-type="甜品">甜品</button>
         <button data-type="早饭">早饭</button>
       </div>
-    </div>
-    <div class="row">
-      <button type="button" class="collapse-btn" id="fToggle">筛选 <span class="cbadge" id="fCount">0</span></button>
-    </div>
-    <div class="row panel" id="filterPanel" hidden>
-      <div class="presets row" style="gap:8px">
-        <label class="chip" title="考虑外卖因素"><input type="checkbox" id="useDelivery" checked><span>考虑外卖</span></label>
-        <label class="chip" title="剔除连锁品牌"><input type="checkbox" id="excludeChains" checked><span>剔除连锁</span></label>
-        <label class="chip" title="剔除校内食堂（可能需本校餐卡）"><input type="checkbox" id="excludeCanteens" checked><span>剔除食堂</span></label>
-        <label class="chip" title="剔除纯外卖店（无堂食）"><input type="checkbox" id="excludeDark"><span>剔除纯外卖</span></label>
-        <label class="chip" title="只看能吃饱的"><input type="checkbox" id="fillOnly"><span>只看能吃饱</span></label>
-        <label class="chip" title="只显示我收藏的店"><input type="checkbox" id="favOnly"><span>只看收藏</span></label>
-      </div>
-    </div>
-    <div class="row" style="justify-content:space-between">
-      <span class="count" id="resultCount"></span>
-      <button type="button" class="collapse-btn" id="tToggle">工具</button>
-    </div>
-    <div class="row panel" id="toolPanel" hidden>
-      <button class="btn-export" id="exportRatings">导出我的评分</button>
-      <button class="btn-export" id="exportFavs">导出收藏码</button>
-      <button class="btn-export" id="importFavs">导入收藏码</button>
-      <button class="btn-export" id="clearRatings" style="color:#b91c1c;border-color:#fecaca">清除本地评分</button>
     </div>
   </div>
 
@@ -395,6 +405,23 @@
       <div class="fav-box-actions">
         <button id="revBoxReview">去评价</button>
         <button id="revBoxClose">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="more-sheet" id="moreSheet" hidden>
+    <div class="more-inner">
+      <div class="more-head"><b>更多与设置</b><a id="moreClose">关闭</a></div>
+      <div class="more-group">配套材料</div>
+      <a class="more-item" href="report.html">业务分析报告<span class="count">高德千舆生成</span></a>
+      <a class="more-item" href="poi_stats.xlsx">POI 分类统计</a>
+      <a class="more-item" href="https://github.com/hreedd/songjiang-food-map" target="_blank" rel="noopener">代码仓库 (GitHub)</a>
+      <div class="more-group">我的评分管理</div>
+      <div class="more-actions">
+        <button class="btn-export" id="exportRatings">导出我的评分</button>
+        <button class="btn-export" id="exportFavs">导出收藏码</button>
+        <button class="btn-export" id="importFavs">导入收藏码</button>
+        <button class="btn-export" id="clearRatings" style="color:#b91c1c;border-color:#fecaca">清除本地评分</button>
       </div>
     </div>
   </div>
@@ -427,6 +454,17 @@
       <button data-preset="near">走路五分钟</button>
     </div>
     <button type="button" class="collapse-btn" id="wToggle">权重 <span class="cval" id="wSummary">40·20·30·10</span></button>
+    <button type="button" class="collapse-btn" id="fToggle">筛选 <span class="cbadge" id="fCount">0</span></button>
+  </div>
+  <div class="row panel" id="filterPanel" hidden>
+    <div class="presets row" style="gap:8px">
+      <label class="chip" title="考虑外卖因素"><input type="checkbox" id="useDelivery" checked><span>考虑外卖</span></label>
+      <label class="chip" title="剔除连锁品牌"><input type="checkbox" id="excludeChains" checked><span>剔除连锁</span></label>
+      <label class="chip" title="剔除校内食堂（可能需本校餐卡）"><input type="checkbox" id="excludeCanteens" checked><span>剔除食堂</span></label>
+      <label class="chip" title="剔除纯外卖店（无堂食）"><input type="checkbox" id="excludeDark"><span>剔除纯外卖</span></label>
+      <label class="chip" title="只看能吃饱的"><input type="checkbox" id="fillOnly"><span>只看能吃饱</span></label>
+      <label class="chip" title="只显示我收藏的店"><input type="checkbox" id="favOnly"><span>只看收藏</span></label>
+    </div>
   </div>
   <div class="row panel" id="weightPanel" hidden>
     <div class="weights">
@@ -1024,10 +1062,15 @@
     p.hidden = !p.hidden;
     this.classList.toggle("active", !p.hidden);
   });
-  document.getElementById("tToggle").addEventListener("click", function () {
-    var p = document.getElementById("toolPanel");
-    p.hidden = !p.hidden;
-    this.classList.toggle("active", !p.hidden);
+  // ⋯ 更多与设置
+  document.getElementById("moreBtn").addEventListener("click", function () {
+    document.getElementById("moreSheet").hidden = false;
+  });
+  document.getElementById("moreClose").addEventListener("click", function () {
+    document.getElementById("moreSheet").hidden = true;
+  });
+  document.getElementById("moreSheet").addEventListener("click", function (e) {
+    if (e.target === e.currentTarget) e.currentTarget.hidden = true;
   });
 
   // 行内两个入口：点店名 / 点「评价」按钮 → 弹窗（评分只能在弹窗里给，防手滑）
@@ -1277,8 +1320,6 @@
       render(); savePrefs();
     });
   });
-
-  document.getElementById("total").textContent = RESTAURANTS.length;
 
   // 出发点下拉（各期宿舍），距离与打分实时按所选点重算
   var sel = document.getElementById("origin");
