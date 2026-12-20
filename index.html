@@ -359,6 +359,16 @@
       return r.json();
     }).then(function (d) {
       sharedFeed = d.items || [];
+      // 自愈：本机有、云端没有的评价（如当时网络失败）自动补推
+      Object.keys(state.reviews || {}).forEach(function (nm) {
+        var rv = state.reviews[nm];
+        if (!rv || sharedMatch(nm, rv.ts)) return;
+        fetch(shareBase() + "/feedback", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: nm, taste: rv.taste, pros: rv.pros, cons: rv.cons, ts: rv.ts })
+        }).then(loadSharedFeed).catch(function () {});
+      });
       renderFeed();
     }).catch(function () { sharedFeed = []; });
   }

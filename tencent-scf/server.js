@@ -28,16 +28,18 @@ function cosCfg() {
 function cosReady(c) {
   return !!(c.region && c.bucket && c.ak && c.sk);
 }
-function cosSign(c, method, key, body) {
+function cosHost(c) { return c.bucket + ".cos." + c.region + ".myqcloud.com"; }
+function cosSign(c, method, key) {
   const now = Math.floor(Date.now() / 1000);
   const keyTime = now - 60 + ";" + (now + 600);
   const signKey = crypto.createHmac("sha1", c.sk).update(keyTime).digest("hex");
-  const httpStr = [method.toLowerCase(), "/" + key, "", "", ""].join("\n") + "\n";
+  // FormatString: [method, "/"+key, "", "host=HOST", ""] —— header 用等号，不是冒号
+  const httpStr = [method.toLowerCase(), "/" + key, "", "host=" + cosHost(c), ""].join("\n");
   const sha1 = crypto.createHash("sha1").update(httpStr).digest("hex");
   const toSign = ["sha1", keyTime, sha1, ""].join("\n");
   const sig = crypto.createHmac("sha1", signKey).update(toSign).digest("hex");
   return "q-sign-algorithm=sha1&q-ak=" + c.ak + "&q-sign-time=" + keyTime +
-    "&q-header-list=&q-url-param-list=&q-signature=" + sig;
+    "&q-key-time=" + keyTime + "&q-header-list=host&q-url-param-list=&q-signature=" + sig;
 }
 async function cosGet(key) {
   const c = cosCfg();

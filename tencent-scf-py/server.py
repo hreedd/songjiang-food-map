@@ -29,22 +29,29 @@ def cos_ready():
     return all(os.environ.get(k) for k in ("COS_REGION", "COS_BUCKET", "COS_SECRET_ID", "COS_SECRET_KEY"))
 
 
+def cos_host():
+    return "{}.cos.{}.myqcloud.com".format(os.environ.get("COS_BUCKET"), os.environ.get("COS_REGION"))
+
+
 def cos_sign(method, key):
     ak = os.environ.get("COS_SECRET_ID", "")
     sk = os.environ.get("COS_SECRET_KEY", "")
     now = int(time.time())
     key_time = f"{now - 60};{now + 600}"
     sign_key = hmac.new(sk.encode(), key_time.encode(), hashlib.sha1).hexdigest()
-    http_str = method.lower() + "\n/" + key + "\n\n\n\n"
+    # FormatString: [method, "/"+key, "", "host=HOST", ""] —— header 用等号，不是冒号
+    http_str = "\n".join([method.lower(), "/" + key, "", "host=" + cos_host(), ""])
     sha1 = hashlib.sha1(http_str.encode()).hexdigest()
-    to_sign = "sha1\n" + key_time + "\n" + sha1 + "\n"
+    to_sign = "\n".join(["sha1", key_time, sha1, ""])
     sig = hmac.new(sign_key.encode(), to_sign.encode(), hashlib.sha1).hexdigest()
-    return f"q-sign-algorithm=sha1&q-ak={ak}&q-sign-time={key_time}&q-header-list=&q-url-param-list=&q-signature={sig}"
+    return (
+        f"q-sign-algorithm=sha1&q-ak={ak}&q-sign-time={key_time}&q-key-time={key_time}"
+        f"&q-header-list=host&q-url-param-list=&q-signature={sig}"
+    )
 
 
 def cos_url(key):
-    return "https://{}.cos.{}.myqcloud.com/{}".format(
-        os.environ.get("COS_BUCKET"), os.environ.get("COS_REGION"), key)
+    return "https://{}/{}".format(cos_host(), key)
 
 
 def cos_get(key):
