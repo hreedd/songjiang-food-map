@@ -18,7 +18,7 @@
     line-height: 1.6;
     overflow-wrap: anywhere;
   }
-  .wrap { max-width: 1240px; margin: 0 auto; padding: 24px 16px 64px; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 24px 16px 150px; }
   header h1 { margin: 0 0 4px; font-size: 24px; }
   header p { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
   .card {
@@ -52,11 +52,13 @@
   }
   .jump a:hover { background: var(--accent-soft); }
   .backtop {
-    position: fixed; right: 20px; bottom: 24px; z-index: 50;
+    position: fixed; right: 20px; top: 45%; z-index: 50;
     padding: 10px 16px; font-size: 14px; border: none; border-radius: 999px;
-    background: var(--accent); color: #fff; cursor: pointer;
+    background: var(--accent); color: #fff; cursor: grab;
     box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+    touch-action: none; user-select: none; -webkit-user-select: none;
   }
+  .backtop:active { cursor: grabbing; }
   .backtop:hover { filter: brightness(1.1); }
   .starbar { cursor: pointer; white-space: nowrap; user-select: none; }
   .starbar-readonly { cursor: default; pointer-events: none; }
@@ -955,8 +957,38 @@
     render(); savePrefs();
   });
 
+  // "返回"键可拖动：按住拖到任意位置；拖动后不触发返回，轻点才生效
+  (function () {
+    var b = document.getElementById("backtop");
+    var dragging = false, moved = false, sx = 0, sy = 0, ox = 0, oy = 0;
+    b.addEventListener("pointerdown", function (e) {
+      dragging = true; moved = false;
+      var r = b.getBoundingClientRect();
+      sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top;
+      b.style.left = ox + "px"; b.style.top = oy + "px";
+      b.style.right = "auto"; b.style.bottom = "auto";
+      b.setPointerCapture(e.pointerId);
+    });
+    b.addEventListener("pointermove", function (e) {
+      if (!dragging) return;
+      var dx = e.clientX - sx, dy = e.clientY - sy;
+      if (Math.abs(dx) > 5 || Math.abs(dy) > 5) moved = true;
+      var x = Math.min(Math.max(0, ox + dx), innerWidth - b.offsetWidth);
+      var y = Math.min(Math.max(0, oy + dy), innerHeight - b.offsetHeight);
+      b.style.left = x + "px"; b.style.top = y + "px";
+    });
+    b.addEventListener("pointerup", function () {
+      dragging = false;
+      if (moved) {
+        b.setAttribute("data-dragged", "1");
+        setTimeout(function () { b.removeAttribute("data-dragged"); }, 300);
+      }
+    });
+  })();
+
   // "返回"键：从外部页面/分享链接进来就回上一页，否则回到顶部筛选区
   document.getElementById("backtop").addEventListener("click", function () {
+    if (this.getAttribute("data-dragged")) return; // 拖动过就不当点击
     if (document.referrer && history.length > 1) history.back();
     else window.scrollTo({ top: 0, behavior: "smooth" });
   });

@@ -64,8 +64,8 @@
   function boot() {
     var st = document.createElement("style");
     st.textContent = [
-      ".ai-fab{position:fixed;right:16px;bottom:16px;z-index:99;border:0;border-radius:22px;padding:10px 16px;background:#2563eb;color:#fff;font-size:14px;box-shadow:0 4px 14px rgba(37,99,235,.35);cursor:pointer}",
-      ".ai-panel{position:fixed;right:16px;bottom:64px;z-index:100;width:min(360px,calc(100vw - 32px));background:#fff;border:1px solid #e5e7eb;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);display:none;flex-direction:column;overflow:hidden}",
+      ".ai-fab{position:fixed;left:16px;bottom:16px;z-index:99;border:0;border-radius:22px;padding:10px 16px;background:#2563eb;color:#fff;font-size:14px;box-shadow:0 4px 14px rgba(37,99,235,.35);cursor:pointer}",
+      ".ai-panel{position:fixed;left:16px;bottom:72px;z-index:100;width:min(360px,calc(100vw - 32px));background:#fff;border:1px solid #e5e7eb;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);display:none;flex-direction:column;overflow:hidden}",
       ".ai-panel.open{display:flex}",
       ".ai-head{padding:10px 14px;border-bottom:1px solid #eee;font-weight:600;display:flex;justify-content:space-between;align-items:center}",
       ".ai-body{padding:12px 14px;max-height:50vh;overflow:auto;font-size:13px;line-height:1.7}",
