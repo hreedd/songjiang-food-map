@@ -14,23 +14,24 @@
   html { -webkit-text-size-adjust: 100%; }
   body {
     margin: 0; background: var(--bg); color: var(--text);
-    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-    line-height: 1.6;
+    font-family: -apple-system, "MiSans", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.5;
     overflow-wrap: anywhere;
   }
-  .wrap { max-width: 1240px; margin: 0 auto; padding: 24px 16px 150px; }
-  header h1 { margin: 0 0 4px; font-size: 24px; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 24px 16px 150px; }
+  header h1 { margin: 0 0 4px; font-size: 22px; font-weight: 700; letter-spacing: .5px; }
   header p { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
   .card {
     background: var(--card); border: 1px solid var(--border);
     border-radius: 12px; padding: 16px 18px; margin-bottom: 16px;
   }
+  .controlbar { margin-bottom: 18px; }
   .row { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
   .row + .row { margin-top: 14px; }
   label.check { display: flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; user-select: none; }
   input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); }
   input[type="search"] {
-    flex: 1; min-width: 180px; padding: 8px 12px; font-size: 14px;
+    flex: 1 1 240px; max-width: 400px; padding: 8px 12px; font-size: 14px;
     border: 1px solid var(--border); border-radius: 8px; outline: none;
   }
   input[type="search"]:focus { border-color: var(--accent); }
@@ -45,12 +46,78 @@
   }
   .presets button:hover { border-color: var(--accent); color: var(--accent); }
   .presets button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .jump a {
-    display: inline-block; padding: 2px 8px; margin-right: 4px; font-size: 12px;
-    border: 1px solid var(--border); border-radius: 6px; color: var(--accent);
-    text-decoration: none; white-space: nowrap;
+  /* 快捷预设：琥珀色圆角矩形，与品类蓝色药丸区分 */
+  .presets button[data-preset] {
+    border-radius: 8px; background: #fff7ed; border-color: #fed7aa; color: #c2410c;
   }
-  .jump a:hover { background: var(--accent-soft); }
+  .presets button[data-preset]:hover { background: #ffedd5; border-color: #f59e0b; color: #c2410c; }
+  .presets button[data-preset].active { background: #f59e0b; border-color: #f59e0b; color: #fff; }
+  .chip { cursor: pointer; user-select: none; position: relative; }
+  .chip input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .chip span {
+    display: inline-block; padding: 6px 12px; font-size: 13px;
+    border: 1px solid var(--border); background: #fff; border-radius: 999px;
+  }
+  .chip:hover span { border-color: var(--accent); color: var(--accent); }
+  .chip input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .collapse-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px; font-size: 13px; border: 1px solid var(--border);
+    background: #fff; border-radius: 999px; cursor: pointer;
+  }
+  .collapse-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .collapse-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .collapse-btn .cval { color: var(--muted); font-size: 12px; }
+  .collapse-btn.active .cval { color: rgba(255, 255, 255, .85); }
+  .cbadge {
+    background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 600;
+    min-width: 18px; height: 18px; border-radius: 999px; padding: 0 5px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .collapse-btn.active .cbadge { background: rgba(255, 255, 255, .25); color: #fff; }
+  .panel { border-top: 1px dashed var(--border); padding-top: 10px; margin-top: 2px; }
+  .panel[hidden], .fav-box[hidden] { display: none; }
+  .jump a {
+    display: inline-block; margin-right: 10px; font-size: 12px;
+    color: var(--accent); text-decoration: none;
+  }
+  .jump a:hover { text-decoration: underline; }
+  /* 店铺卡片列表 */
+  .sortbar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 4px auto 12px; max-width: 880px; }
+  #storeList { display: flex; flex-direction: column; gap: 13px; max-width: 880px; margin: 0 auto; }
+  .store-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 18px 21px;
+  }
+  .sc-main { display: flex; gap: 13px; align-items: flex-start; }
+  .sc-rank { width: 24px; flex: none; text-align: center; font-weight: 700; color: var(--muted); padding-top: 21px; font-size: 17px; }
+  .sc-rank.top1 { color: #f59e0b; }
+  .sc-photo {
+    width: 89px; height: 89px; flex: none; border-radius: 13px; object-fit: cover;
+    background: var(--accent-soft);
+  }
+  .sc-ph { display: flex; align-items: center; justify-content: center; font-size: 24px; color: var(--accent); }
+  .sc-info { flex: 1; min-width: 0; }
+  .sc-title { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+  .sc-title .namelink { flex: 1; min-width: 0; font-weight: 600; letter-spacing: .2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sc-sub { margin-top: 5px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+  .sc-sub .taste-inline { font-size: 15px; }
+  .sc-sub .taste-val { font-size: 15px; font-weight: 600; color: var(--text); margin-left: 4px; }
+  .sc-price { color: var(--muted); font-size: 13px; }
+  .sc-meta { margin-top: 4px; color: var(--muted); font-size: 12.5px; letter-spacing: .2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sc-foot {
+    margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .sc-foot .jump a {
+    display: inline-block; padding: 4px 12px; margin-right: 6px; font-size: 12px;
+    border: 1px solid var(--border); border-radius: 999px; color: var(--muted);
+    background: #fafafa; text-decoration: none;
+  }
+  .sc-foot .jump a:hover { color: var(--accent); border-color: var(--accent); }
+  .sc-actions { display: flex; align-items: center; gap: 8px; }
+  .sc-actions .btn-review, .sc-actions .btn-fav { margin-left: 0; }
   .backtop {
     position: fixed; right: 20px; top: 45%; z-index: 50;
     padding: 10px 16px; font-size: 14px; border: none; border-radius: 999px;
@@ -66,11 +133,18 @@
   .star:hover { color: #fbbf24; }
   .star.on { color: #f59e0b; }
   .btn-review {
-    display: inline-block; margin-left: 6px; padding: 2px 10px; font-size: 12px;
+    display: inline-block; margin-left: 8px; padding: 4px 12px; font-size: 12px;
     border: 1px solid var(--accent); color: var(--accent); background: #fff;
-    border-radius: 999px; cursor: pointer;
+    border-radius: 999px; cursor: pointer; white-space: nowrap; vertical-align: middle;
   }
   .btn-review:hover { background: var(--accent-soft); }
+  .btn-fav {
+    background: none; border: 0; padding: 4px 6px;
+    font-size: 17px; line-height: 1; cursor: pointer;
+    color: var(--muted); vertical-align: middle; white-space: nowrap;
+  }
+  .btn-fav:hover { color: #d97706; }
+  .btn-fav.on { color: #f59e0b; background: none; border: 0; }
   .grade {
     display: inline-block; padding: 2px 10px; border-radius: 8px;
     font-weight: 700; font-size: 13px;
@@ -89,9 +163,9 @@
   .namelink { cursor: pointer; }
   .namelink:hover { color: var(--accent); text-decoration: underline; }
   .taste-inline {
-    color: #f59e0b; font-size: 13px; margin-left: 8px; white-space: nowrap;
+    color: #f59e0b; font-size: 14px; margin-left: 8px; white-space: nowrap;
   }
-  .taste-inline .taste-val { color: var(--muted); margin-left: 3px; font-size: 12px; }
+  .taste-inline .taste-val { color: var(--text); margin-left: 4px; font-size: 14px; font-weight: 600; }
   .rev-snippet {
     max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     color: var(--muted); font-size: 12px; margin-top: 2px;
@@ -129,16 +203,33 @@
     border-top: 1px solid var(--border); padding: 10px 0; font-size: 13px;
   }
   .rev-item .rev-meta { color: var(--muted); font-size: 12px; margin-bottom: 2px; }
-  .feed-pros { color: #15803d; font-size: 13px; margin: 2px 0; }
-  .feed-cons { color: #b91c1c; font-size: 13px; margin: 2px 0; }
+  .feed-pros { color: #15803d; font-size: 12px; margin: 0 8px 0 0; display: inline; }
+  .feed-cons { color: #b91c1c; font-size: 12px; margin: 0 8px 0 0; display: inline; }
+  #feedList { height: 92px; overflow: hidden; }
+  .fi-track { transition: transform 1.4s ease; }
   .feed-item {
-    border-top: 1px solid var(--border); padding: 10px 2px; cursor: pointer;
+    height: 92px; box-sizing: border-box; margin-bottom: 8px;
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 12px 14px; background: var(--card); cursor: pointer;
+    display: flex; flex-direction: column; justify-content: center;
   }
-  .feed-item:hover { background: #f8fafc; }
-  .vote-row { display: flex; gap: 10px; margin-top: 6px; }
+  .feed-item:hover { border-color: var(--accent); }
+  .fi-top { display: flex; align-items: center; gap: 8px; }
+  .feed-item .fname {
+    flex: 1; min-width: 0; font-weight: 600; color: var(--text); font-size: 13px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .feed-item .taste-inline { margin-left: 0; font-size: 13px; flex: none; }
+  .fi-texts {
+    margin-top: 4px; font-size: 12px; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .vote-row { display: flex; gap: 6px; margin-top: 0; flex: none; }
   .vote-btn {
     border: 1px solid var(--border); background: #fff; color: var(--muted);
-    border-radius: 999px; padding: 3px 12px; font-size: 12px; cursor: pointer;
+    border-radius: 999px; padding: 2px 8px; font-size: 11px; cursor: pointer;
+    white-space: nowrap;
   }
   .vote-btn.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
   .feed-item .fname { font-weight: 600; color: var(--text); }
@@ -165,6 +256,31 @@
   }
   #feedback details[open] summary::after { content: "收起 ▴"; }
   #feedback .fb-body { padding: 2px 18px 18px; }
+  .fb-open {
+    display: block; text-align: center; background: #dc2626; color: #fff;
+    font-size: 16px; font-weight: 600; padding: 15px; border-radius: 10px; text-decoration: none;
+  }
+  .fb-open:hover { filter: brightness(1.08); }
+  .fav-box {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, .45);
+    display: flex; align-items: center; justify-content: center; z-index: 60;
+  }
+  .fav-box[hidden] { display: none; }
+  .fav-box-inner {
+    background: #fff; border-radius: 12px; padding: 18px; width: min(420px, 88vw);
+  }
+  .fav-box-title { font-weight: 600; margin-bottom: 10px; }
+  .fav-box-input {
+    width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 14px;
+    border: 1px solid var(--border); border-radius: 8px;
+  }
+  .fav-box-input:focus { border-color: var(--accent); outline: none; }
+  .fav-box-actions { margin-top: 12px; display: flex; gap: 10px; justify-content: flex-end; }
+  .fav-box-actions button {
+    padding: 8px 18px; font-size: 14px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--border); background: #fff;
+  }
+  .fav-box-actions #favBoxOk { background: var(--accent); border-color: var(--accent); color: #fff; }
   thead th.sorted-h { color: var(--accent); }
   .table-scroll { overflow-x: auto; border-radius: 12px; }
   table { width: 100%; min-width: 880px; border-collapse: collapse; background: var(--card); border-radius: 12px; overflow: hidden; }
@@ -201,6 +317,9 @@
     .mobile-only { display: inline-block; margin-left: 6px; vertical-align: middle; }
     .meta-mobile { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
     .col-cost, .col-rate, .col-crowd, .col-dist, .col-delivery, .col-grade { display: none; }
+    .store-card { padding: 14px 14px; }
+    .sc-photo { width: 64px; height: 64px; }
+    .sc-rank { padding-top: 14px; font-size: 15px; }
     .col-stars .starbar-readonly { display: none; }
     table { min-width: 0; }
     tbody td, thead th { padding: 8px 5px; }
@@ -212,57 +331,72 @@
 <div class="wrap">
   <header>
     <h1>松江大学城美食推荐</h1>
-    <p>拖动权重、勾选因素，榜单实时重算。数据来源：高德地图 POI，共 <span id="total">0</span> 家店。</p>
+    <p>拖动权重、组合筛选，榜单实时重算。数据来源：高德地图 POI，共 <span id="total">0</span> 家店。</p>
     <p>配套材料：<a href="report.html">业务分析报告</a>（高德千舆生成） · <a href="poi_stats.xlsx">POI 分类统计</a> · <a href="https://github.com/hreedd/songjiang-food-map">代码仓库</a></p>
   </header>
 
-  <div class="card">
+  <div class="controlbar">
     <div class="row">
       <label class="check" style="gap:8px">出发点：
         <select id="origin" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:14px"></select>
       </label>
-      <label class="check"><input type="checkbox" id="useDelivery" checked> 考虑外卖因素</label>
-      <label class="check"><input type="checkbox" id="excludeChains" checked> 剔除连锁品牌</label>
-      <label class="check"><input type="checkbox" id="excludeCanteens" checked> 剔除校内食堂（可能需本校餐卡）</label>
-      <label class="check"><input type="checkbox" id="excludeDark"> 剔除纯外卖店（无堂食）</label>
-      <label class="check"><input type="checkbox" id="fillOnly"> 只看能吃饱的</label>
       <input type="search" id="search" placeholder="搜索店名或地址…">
     </div>
     <div class="row">
       <div class="presets row" style="gap:8px">
-        <span class="count">快捷预设：</span>
-        <button data-preset="balanced">均衡</button>
-        <button data-preset="taste">口味优先</button>
-        <button data-preset="cheap">性价比</button>
-        <button data-preset="near">走路五分钟</button>
-      </div>
-    </div>
-    <div class="row">
-      <div class="presets row" style="gap:8px">
-        <span class="count">品类：</span>
         <button data-type="all" class="active">全部</button>
         <button data-type="饭">正餐</button>
         <button data-type="小吃">小吃</button>
         <button data-type="饮料">饮料</button>
         <button data-type="甜品">甜品</button>
         <button data-type="早饭">早饭</button>
-        <button class="btn-export" id="exportRatings" style="margin-left:12px">导出我的评分</button>
-        <button class="btn-export" id="clearRatings" style="margin-left:8px;color:#b91c1c;border-color:#fecaca">清除本地评分</button>
       </div>
     </div>
     <div class="row">
-      <div class="weights">
-        <div class="w-item"><div class="lbl"><span>口味</span><span class="pct" id="pctRating">40%</span></div>
-          <input type="range" id="wRating" min="0" max="10" value="4"></div>
-        <div class="w-item"><div class="lbl"><span>价格</span><span class="pct" id="pctCost">20%</span></div>
-          <input type="range" id="wCost" min="0" max="10" value="2"></div>
-        <div class="w-item"><div class="lbl"><span>距离</span><span class="pct" id="pctDist">30%</span></div>
-          <input type="range" id="wDist" min="0" max="10" value="3"></div>
-        <div class="w-item"><div class="lbl"><span>外卖</span><span class="pct" id="pctDelivery">10%</span></div>
-          <input type="range" id="wDelivery" min="0" max="10" value="1"></div>
+      <button type="button" class="collapse-btn" id="fToggle">筛选 <span class="cbadge" id="fCount">0</span></button>
+    </div>
+    <div class="row panel" id="filterPanel" hidden>
+      <div class="presets row" style="gap:8px">
+        <label class="chip" title="考虑外卖因素"><input type="checkbox" id="useDelivery" checked><span>考虑外卖</span></label>
+        <label class="chip" title="剔除连锁品牌"><input type="checkbox" id="excludeChains" checked><span>剔除连锁</span></label>
+        <label class="chip" title="剔除校内食堂（可能需本校餐卡）"><input type="checkbox" id="excludeCanteens" checked><span>剔除食堂</span></label>
+        <label class="chip" title="剔除纯外卖店（无堂食）"><input type="checkbox" id="excludeDark"><span>剔除纯外卖</span></label>
+        <label class="chip" title="只看能吃饱的"><input type="checkbox" id="fillOnly"><span>只看能吃饱</span></label>
+        <label class="chip" title="只显示我收藏的店"><input type="checkbox" id="favOnly"><span>只看收藏</span></label>
       </div>
     </div>
-    <div class="row"><span class="count" id="resultCount"></span></div>
+    <div class="row" style="justify-content:space-between">
+      <span class="count" id="resultCount"></span>
+      <button type="button" class="collapse-btn" id="tToggle">工具</button>
+    </div>
+    <div class="row panel" id="toolPanel" hidden>
+      <button class="btn-export" id="exportRatings">导出我的评分</button>
+      <button class="btn-export" id="exportFavs">导出收藏码</button>
+      <button class="btn-export" id="importFavs">导入收藏码</button>
+      <button class="btn-export" id="clearRatings" style="color:#b91c1c;border-color:#fecaca">清除本地评分</button>
+    </div>
+  </div>
+
+  <div class="fav-box" id="favBox" hidden>
+    <div class="fav-box-inner">
+      <div class="fav-box-title" id="favBoxTitle">收藏码</div>
+      <input id="favBoxInput" class="fav-box-input" spellcheck="false">
+      <div class="fav-box-actions">
+        <button id="favBoxOk">确定</button>
+        <button id="favBoxCancel">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="fav-box" id="revBox" hidden>
+    <div class="fav-box-inner">
+      <div class="fav-box-title" id="revBoxTitle">评价详情</div>
+      <div id="revBoxBody" style="font-size:14px;line-height:1.8"></div>
+      <div class="fav-box-actions">
+        <button id="revBoxReview">去评价</button>
+        <button id="revBoxClose">关闭</button>
+      </div>
+    </div>
   </div>
 
   <div class="card" id="feedCard">
@@ -279,31 +413,34 @@
       <summary>试用后，评价一下本站（匿名 1 分钟）</summary>
       <div class="fb-body">
         <p style="margin:12px 0 12px;color:var(--muted);font-size:13px">吐槽尽管来，每条我们都会看。</p>
-        <iframe src="https://v.wjx.cn/vm/P8pMD9T.aspx" title="网站体验调查" loading="lazy"
-          style="width:100%;height:640px;border:1px solid var(--border);border-radius:8px"></iframe>
+        <div id="fbEmbed"></div>
       </div>
     </details>
   </div>
 
-  <div class="table-scroll">
-  <table>
-    <thead>
-      <tr>
-        <th class="rank" data-key="rank" title="点击回到默认排序（综合分降序）；名次为全榜名次，不随搜索/排序变化">排名</th>
-        <th data-key="name">店名</th>
-        <th data-key="cost" class="col-cost">人均</th>
-        <th data-key="rating" class="col-rate">高德评分</th>
-        <th class="col-crowd">同学评分</th>
-        <th class="col-stars">我的评价</th>
-        <th data-key="distance" class="col-dist">距离</th>
-        <th data-key="delivery" class="col-delivery">外卖</th>
-        <th data-key="score" class="col-grade" title="11 档比例分档（S=前3%）；点击按精确分排序">等级</th>
-        <th class="col-jump">跳转</th>
-      </tr>
-    </thead>
-    <tbody id="tbody"></tbody>
-  </table>
+  <div class="sortbar">
+    <span class="count">按当前权重实时排序</span>
+    <div class="presets row" style="gap:8px">
+      <button data-preset="balanced">均衡</button>
+      <button data-preset="taste">口味优先</button>
+      <button data-preset="cheap">性价比</button>
+      <button data-preset="near">走路五分钟</button>
+    </div>
+    <button type="button" class="collapse-btn" id="wToggle">权重 <span class="cval" id="wSummary">40·20·30·10</span></button>
   </div>
+  <div class="row panel" id="weightPanel" hidden>
+    <div class="weights">
+      <div class="w-item"><div class="lbl"><span>口味</span><span class="pct" id="pctRating">40%</span></div>
+        <input type="range" id="wRating" min="0" max="10" value="4"></div>
+      <div class="w-item"><div class="lbl"><span>价格</span><span class="pct" id="pctCost">20%</span></div>
+        <input type="range" id="wCost" min="0" max="10" value="2"></div>
+      <div class="w-item"><div class="lbl"><span>距离</span><span class="pct" id="pctDist">30%</span></div>
+        <input type="range" id="wDist" min="0" max="10" value="3"></div>
+      <div class="w-item"><div class="lbl"><span>外卖</span><span class="pct" id="pctDelivery">10%</span></div>
+        <input type="range" id="wDelivery" min="0" max="10" value="1"></div>
+    </div>
+  </div>
+  <div id="storeList"></div>
 </div>
 
 <footer style="text-align:center;color:var(--muted);font-size:12px;line-height:1.9;padding:24px 16px 40px">
@@ -336,8 +473,8 @@
   var state = {
     wRating: 4, wCost: 2, wDist: 3, wDelivery: 1,
     useDelivery: true, excludeChains: true, excludeCanteens: true, excludeDark: false, fillOnly: false, query: "",
-    foodType: "all", sortKey: "score", sortDir: -1, originKey: null,
-    myRatings: {}, reviews: {}
+    foodType: "all", sortKey: "score", sortDir: -1, originKey: null, favOnly: false,
+    myRatings: {}, reviews: {}, favs: {}
   };
 
   function loadMyRatings() {
@@ -354,6 +491,15 @@
   function saveReviews() {
     try { localStorage.setItem("food_reviews", JSON.stringify(state.reviews)); } catch (e) {}
   }
+  // 个人收藏（本机记录 food_favs: {店名: 收藏时间}）
+  function loadFavs() {
+    try { return JSON.parse(localStorage.getItem("food_favs") || "{}"); }
+    catch (e) { return {}; }
+  }
+  function saveFavs() {
+    try { localStorage.setItem("food_favs", JSON.stringify(state.favs)); } catch (e) {}
+  }
+  function isFav(name) { return state.favs[name] != null; }
   // 评价点赞/踩：与评价同为本机记录（food_votes: {店名: "up"|"down"}）；接入 Worker 后升级为全站计票
   var voteCache = null;
   function getVotes() {
@@ -509,10 +655,10 @@
     if (r.crowd > 0) parts.push(r.crowd / 5);
     var mine = effectiveMine(r);
     if (mine > 0) parts.push(mine / 5);
-    if (!parts.length) return '<span class="taste-inline" title="暂无口味评价">☆☆☆☆☆<span class="taste-val">暂无</span></span>';
+    if (!parts.length) return '<span class="taste-inline" title="暂无口味评价">★<span class="taste-val">暂无</span></span>';
     var val = parts.reduce(function (a, b) { return a + b; }, 0) / parts.length * 5;
-    return '<span class="taste-inline" title="口味评价（高德/同学/我的融合）">' +
-      starGlyphs(val) + '<span class="taste-val">' + val.toFixed(1) + "</span></span>";
+    return '<span class="taste-inline" title="口味评价（高德/同学/我的融合）">★' +
+      '<span class="taste-val">' + val.toFixed(1) + "</span></span>";
   }
 
   // 等级按全榜比例划分（名次百分位），数据量变化不改等级含金量
@@ -663,20 +809,65 @@
       var sh = sharedMatch(it.r.name, it.rev.ts);
       var upN = sh ? (sh.up || 0) : 0;
       var downN = sh ? (sh.down || 0) : 0;
-      html += '<div class="feed-item"><span class="namelink fname" data-name="' + escapeHtml(it.r.name) + '">' +
-        escapeHtml(it.r.name) + "</span>" + tasteInline(it.r) +
-        (it.rev.pros ? '<div class="feed-pros">✓ ' + escapeHtml(it.rev.pros) + "</div>" : "") +
-        (it.rev.cons ? '<div class="feed-cons">✗ ' + escapeHtml(it.rev.cons) + "</div>" : "") +
+      html += '<div class="feed-item" data-name="' + escapeHtml(it.r.name) + '" data-ts="' + (it.rev.ts || 0) +
+        '" data-pros="' + escapeHtml(it.rev.pros || "") + '" data-cons="' + escapeHtml(it.rev.cons || "") + '">' +
+        '<div class="fi-top">' +
+        '<span class="namelink fname" data-name="' + escapeHtml(it.r.name) + '">' + escapeHtml(it.r.name) + "</span>" +
+        tasteInline(it.r) +
         '<div class="vote-row">' +
-        '<button type="button" class="vote-btn' + (my === "up" ? " on" : "") + '" data-vote="up" data-name="' + escapeHtml(it.r.name) + '" data-ts="' + (it.rev.ts || 0) + '">👍 ' + upN + ' 人觉得有用</button>' +
-        '<button type="button" class="vote-btn' + (my === "down" ? " on" : "") + '" data-vote="down" data-name="' + escapeHtml(it.r.name) + '" data-ts="' + (it.rev.ts || 0) + '">👎 ' + downN + ' 人觉得不准</button>' +
-        "</div>" +
+        '<button type="button" class="vote-btn' + (my === "up" ? " on" : "") + '" data-vote="up" data-name="' + escapeHtml(it.r.name) + '" data-ts="' + (it.rev.ts || 0) + '" title="觉得有用">👍 有用 ' + upN + '</button>' +
+        '<button type="button" class="vote-btn' + (my === "down" ? " on" : "") + '" data-vote="down" data-name="' + escapeHtml(it.r.name) + '" data-ts="' + (it.rev.ts || 0) + '" title="觉得不准">👎 不准 ' + downN + '</button>' +
+        "</div></div>" +
+        (it.rev.pros || it.rev.cons
+          ? '<div class="fi-texts">' +
+            (it.rev.pros ? '<span class="feed-pros">✓ ' + escapeHtml(it.rev.pros) + "</span>" : "") +
+            (it.rev.cons ? '<span class="feed-cons">✗ ' + escapeHtml(it.rev.cons) + "</span>" : "") +
+            "</div>"
+          : "") +
         "</div>";
     });
     document.getElementById("feedList").innerHTML =
-      html || '<div class="count" style="padding:10px 0">还没有评价——点表格里任意店的「评价」，写下第一条优缺点</div>';
+      '<div class="fi-track">' + (html || '<div class="feed-item count">还没有评价——点下方任意店的「评价」，写下第一条优缺点</div>') + "</div>";
     document.getElementById("feedCount").textContent = items.length ? "共 " + items.length + " 条" : "";
+    if (window.__feedShow) window.__feedShow();
   }
+
+  // 最新评价：慢速上下滑动轮播，一次只显示一条（悬停/触摸暂停）
+  (function () {
+    var box = document.getElementById("feedList");
+    var idx = 0, dir = 1, paused = false;
+    var STEP = 100; // 卡片 92 + 间距 8
+    function show() {
+      var track = box.querySelector(".fi-track");
+      if (!track) return;
+      var n = track.children.length;
+      if (!n) return;
+      if (idx > n - 1) { idx = n - 1; dir = -1; }
+      if (idx < 0) { idx = 0; dir = 1; }
+      track.style.transform = "translateY(" + (-idx * STEP) + "px)";
+    }
+    window.__feedShow = function () {
+      var track = box.querySelector(".fi-track");
+      if (track && idx > track.children.length - 1) idx = track.children.length - 1;
+      show();
+    };
+    setInterval(function () {
+      if (paused) return;
+      var track = box.querySelector(".fi-track");
+      if (!track || track.children.length < 2) return;
+      if (idx >= track.children.length - 1) dir = -1;
+      if (idx <= 0) dir = 1;
+      idx += dir;
+      show();
+    }, 5200);
+    ["mouseenter", "touchstart", "pointerdown"].forEach(function (ev) {
+      box.addEventListener(ev, function () { paused = true; }, { passive: true });
+    });
+    ["mouseleave", "touchend"].forEach(function (ev) {
+      box.addEventListener(ev, function () { paused = false; }, { passive: true });
+    });
+    show();
+  })();
 
   function render() {
     // 先算全榜：勾选过滤（连锁/食堂/纯外卖）后的全部店按综合分定名次
@@ -703,6 +894,7 @@
     });
 
     var list = base.filter(function (r) {
+      if (state.favOnly && !isFav(r.name)) return false;
       if (state.foodType !== "all" && r.type !== state.foodType) return false;
       if (state.query) {
         var q = state.query.toLowerCase();
@@ -719,38 +911,40 @@
     });
 
     var html = "";
-    list.forEach(function (r, i) {
-      html += "<tr>" +
-        '<td class="rank" title="综合分全榜名次，不随搜索/排序变化">' + r._rank + "</td>" +
-        "<td><div>" +
-        (r.photo ? '<img class="thumb" src="' + escapeHtml(r.photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">' : "") +
-        '<span class="namelink" data-name="' + escapeHtml(r.name) + '" title="点击打分和评价">' + escapeHtml(r.name) + "</span>" +
-        tasteInline(r) +
-        '<span class="mobile-only">' + gradeBadge(r) + "</span>" +
-        (r.is_canteen ? '<span class="b-canteen badge">校内食堂</span>' : "") +
-        (r.is_delivery_only ? '<span class="b-dark badge">纯外卖</span>' : "") +
-        (r.is_chain ? '<span class="b-chain badge">连锁</span>' : "") + "</div>" +
-        '<div class="addr">' + escapeHtml(r.address || "") + "</div>" +
-        '<div class="meta-mobile">' + r._dist + "m · " +
+    list.forEach(function (r) {
+      html += '<div class="store-card">' +
+        '<div class="sc-main">' +
+        '<div class="sc-rank' + (r._rank === 1 ? " top1" : "") + '" title="综合分全榜名次，不随搜索/排序变化">' + r._rank + "</div>" +
+        (r.photo
+          ? '<img class="sc-photo" src="' + escapeHtml(r.photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'">'
+          : '<div class="sc-photo sc-ph">' + escapeHtml((r.name || "?").charAt(0)) + "</div>") +
+        '<div class="sc-info">' +
+        '<div class="sc-title"><span class="namelink" data-name="' + escapeHtml(r.name) + '" title="点击打分和评价">' + escapeHtml(r.name) + "</span>" + gradeBadge(r) + "</div>" +
+        '<div class="sc-sub">' + tasteInline(r) +
+        (r.cost > 0 ? '<span class="sc-price">¥' + r.cost.toFixed(0) + "/人</span>" : "") +
+        (r.crowd > 0 ? '<span class="sc-price">同学 ' + r.crowd.toFixed(1) + "（" + r.crowd_n + "人）</span>" : "") + "</div>" +
+        '<div class="sc-meta">' + r._dist + "m · " +
         (r.delivery >= 1 ? "可外卖" : r.delivery <= 0 ? "不可外卖" : "外卖未知") +
-        reviewSnippet(r) + "</div></td>" +
-        '<td class="num col-cost">' + (r.cost > 0 ? r.cost.toFixed(0) : "—") + "</td>" +
-        '<td class="num col-rate">' + (r.rating > 0 ? starGlyphs(r.rating) + " " + r.rating.toFixed(1) : "—") + "</td>" +
-        '<td class="num col-crowd">' + (r.crowd > 0 ? starGlyphs(r.crowd) + " " + r.crowd.toFixed(1) + '<span class="addr"> (' + r.crowd_n + "人)</span>" : "—") +
-        reviewSnippet(r) + "</td>" +
-        '<td class="col-stars">' + starsDisplay(effectiveMine(r)) +
+        (r.is_canteen ? " · 校内食堂" : "") + (r.is_delivery_only ? " · 纯外卖" : "") + (r.is_chain ? " · 连锁" : "") +
+        (r.address ? " · " + escapeHtml(r.address) : "") + reviewSnippet(r) + "</div>" +
+        "</div></div>" +
+        '<div class="sc-foot">' + jumpLinks(r) +
+        '<div class="sc-actions">' +
+        '<button class="btn-fav' + (isFav(r.name) ? " on" : "") + '" data-name="' + escapeHtml(r.name) + '" title="' + (isFav(r.name) ? "取消收藏" : "收藏") + '">' +
+        (isFav(r.name) ? "★" : "☆") + '</button>' +
         '<button class="btn-review" data-name="' + escapeHtml(r.name) + '">' +
-        (effectiveReview(r) ? "改评价" : "评价") + "</button></td>" +
-        '<td class="num col-dist">' + r._dist + " m</td>" +
-        '<td class="col-delivery">' + deliveryBadge(r.delivery) + "</td>" +
-        '<td class="col-grade">' + gradeBadge(r) + "</td>" +
-        '<td class="col-jump">' + jumpLinks(r) + "</td>" +
-        "</tr>";
+        (effectiveReview(r) ? "改评价" : "评价") + "</button>" +
+        "</div></div></div>";
     });
-    document.getElementById("tbody").innerHTML =
-      html || '<tr><td colspan="10" class="empty">没有匹配的店</td></tr>';
+    document.getElementById("storeList").innerHTML =
+      html || (state.favOnly
+        ? '<div class="empty">还没有收藏的店——点卡片右下角的「☆」标记，收藏只存在本机</div>'
+        : '<div class="empty">没有匹配的店</div>');
     document.getElementById("resultCount").textContent =
-      "当前显示 " + list.length + " 家（综合分 = 归一化加权，权重自动求和归一）";
+      "筛选出 " + list.length + "/" + RESTAURANTS.length + " 家";
+    document.getElementById("resultCount").title =
+      "综合分 = 归一化加权，权重自动求和归一";
+    updateFilterBadge();
     renderFeed();
   }
 
@@ -764,10 +958,20 @@
     var wR = state.wRating, wC = state.wCost, wD = state.wDist;
     var wE = state.useDelivery ? state.wDelivery : 0;
     var sum = wR + wC + wD + wE || 1;
-    document.getElementById("pctRating").textContent = Math.round(wR / sum * 100) + "%";
-    document.getElementById("pctCost").textContent = Math.round(wC / sum * 100) + "%";
-    document.getElementById("pctDist").textContent = Math.round(wD / sum * 100) + "%";
-    document.getElementById("pctDelivery").textContent = Math.round(wE / sum * 100) + "%";
+    var pR = Math.round(wR / sum * 100), pC = Math.round(wC / sum * 100),
+        pD = Math.round(wD / sum * 100), pE = Math.round(wE / sum * 100);
+    document.getElementById("pctRating").textContent = pR + "%";
+    document.getElementById("pctCost").textContent = pC + "%";
+    document.getElementById("pctDist").textContent = pD + "%";
+    document.getElementById("pctDelivery").textContent = pE + "%";
+    document.getElementById("wSummary").textContent = [pR, pC, pD, pE].join("·");
+  }
+  function updateFilterBadge() {
+    var n = 0;
+    ["useDelivery", "excludeChains", "excludeCanteens", "excludeDark", "fillOnly", "favOnly"].forEach(function (id) {
+      if (document.getElementById(id).checked) n++;
+    });
+    document.getElementById("fCount").textContent = n;
   }
 
   // 预设按钮高亮：当前权重恰好等于某预设时亮起；手动拖歪 = 自定义，全灭
@@ -806,45 +1010,111 @@
   document.getElementById("fillOnly").addEventListener("change", function (e) {
     state.fillOnly = e.target.checked; render(); savePrefs();
   });
+  document.getElementById("favOnly").addEventListener("change", function (e) {
+    state.favOnly = e.target.checked; render();
+  });
+  // 权重/筛选折叠面板
+  document.getElementById("wToggle").addEventListener("click", function () {
+    var p = document.getElementById("weightPanel");
+    p.hidden = !p.hidden;
+    this.classList.toggle("active", !p.hidden);
+  });
+  document.getElementById("fToggle").addEventListener("click", function () {
+    var p = document.getElementById("filterPanel");
+    p.hidden = !p.hidden;
+    this.classList.toggle("active", !p.hidden);
+  });
+  document.getElementById("tToggle").addEventListener("click", function () {
+    var p = document.getElementById("toolPanel");
+    p.hidden = !p.hidden;
+    this.classList.toggle("active", !p.hidden);
+  });
 
   // 行内两个入口：点店名 / 点「评价」按钮 → 弹窗（评分只能在弹窗里给，防手滑）
-  document.getElementById("tbody").addEventListener("click", function (e) {
+  document.getElementById("storeList").addEventListener("click", function (e) {
     var t = e.target;
-    var link = t.closest ? (t.closest(".namelink") || t.closest(".btn-review")) : null;
-    if (link) openModal(link.getAttribute("data-name"));
-  });
-  document.getElementById("feedList").addEventListener("click", function (e) {
-    if (!e.target.closest) return;
-    var vb = e.target.closest(".vote-btn");
-    if (vb) {
-      var nm = vb.getAttribute("data-name");
-      var val = vb.getAttribute("data-vote");
-      var ts = Number(vb.getAttribute("data-ts")) || 0;
-      var vs = getVotes();
-      var prev = vs[nm] || "";
-      if (prev === val) { delete vs[nm]; prev = val; } // 再点一次 = 取消
-      else { vs[nm] = val; }
-      saveVotes(vs);
-      // 全站计票（有后端时）：取消记 -1，新投记 +1；本地先加减，数字立刻刷新
-      var sh = sharedMatch(nm, ts);
-      if (sh) {
-        var b = shareBase();
-        if (prev && vs[nm] !== prev) {
-          sh[prev] = Math.max(0, (sh[prev] || 0) - 1);
-          fetch(b + "/vote", { method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id: sh.id, v: prev, delta: -1 }) }).then(loadSharedFeed).catch(function () {});
-        }
-        if (vs[nm]) {
-          sh[vs[nm]] = (sh[vs[nm]] || 0) + 1;
-          fetch(b + "/vote", { method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id: sh.id, v: vs[nm], delta: 1 }) }).then(loadSharedFeed).catch(function () {});
-        }
-      }
-      renderFeed();
+    if (!t.closest) return;
+    var fav = t.closest(".btn-fav");
+    if (fav) {
+      var fn = fav.getAttribute("data-name");
+      if (isFav(fn)) { delete state.favs[fn]; }
+      else { state.favs[fn] = Date.now(); }
+      saveFavs();
+      render();
       return;
     }
-    var link = e.target.closest(".namelink");
+    var link = t.closest(".namelink") || t.closest(".btn-review");
     if (link) openModal(link.getAttribute("data-name"));
+  });
+  function handleVote(e) {
+    var vb = e.target.closest && e.target.closest(".vote-btn");
+    if (!vb) return false;
+    var nm = vb.getAttribute("data-name");
+    var val = vb.getAttribute("data-vote");
+    var ts = Number(vb.getAttribute("data-ts")) || 0;
+    var vs = getVotes();
+    var prev = vs[nm] || "";
+    if (prev === val) { delete vs[nm]; prev = val; } // 再点一次 = 取消
+    else { vs[nm] = val; }
+    saveVotes(vs);
+    // 全站计票（有后端时）：取消记 -1，新投记 +1；本地先加减，数字立刻刷新
+    var sh = sharedMatch(nm, ts);
+    if (sh) {
+      var b = shareBase();
+      if (prev && vs[nm] !== prev) {
+        sh[prev] = Math.max(0, (sh[prev] || 0) - 1);
+        fetch(b + "/vote", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: sh.id, v: prev, delta: -1 }) }).then(loadSharedFeed).catch(function () {});
+      }
+      if (vs[nm]) {
+        sh[vs[nm]] = (sh[vs[nm]] || 0) + 1;
+        fetch(b + "/vote", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: sh.id, v: vs[nm], delta: 1 }) }).then(loadSharedFeed).catch(function () {});
+      }
+    }
+    renderFeed();
+    return true;
+  }
+
+  // 评价全文弹层（手机上看全店名与优缺点全文）
+  var revBoxLast = null;
+  function openRevBox(item) {
+    revBoxLast = item;
+    var name = item.getAttribute("data-name") || "";
+    var pros = item.getAttribute("data-pros") || "";
+    var cons = item.getAttribute("data-cons") || "";
+    var ts = Number(item.getAttribute("data-ts")) || 0;
+    var sh = sharedMatch(name, ts);
+    var upN = sh ? (sh.up || 0) : 0, downN = sh ? (sh.down || 0) : 0;
+    var vs = getVotes(), my = vs[name] || "";
+    document.getElementById("revBoxTitle").textContent = name;
+    document.getElementById("revBoxBody").innerHTML =
+      (pros ? '<div class="feed-pros" style="display:block;margin:8px 0 0">✓ ' + escapeHtml(pros) + "</div>" : "") +
+      (cons ? '<div class="feed-cons" style="display:block;margin:8px 0 0">✗ ' + escapeHtml(cons) + "</div>" : "") +
+      (!pros && !cons ? '<div class="count">（这条评价没有写文字）</div>' : "") +
+      '<div class="vote-row" style="margin-top:14px">' +
+      '<button type="button" class="vote-btn' + (my === "up" ? " on" : "") + '" data-vote="up" data-name="' + escapeHtml(name) + '" data-ts="' + ts + '">👍 有用 ' + upN + '</button>' +
+      '<button type="button" class="vote-btn' + (my === "down" ? " on" : "") + '" data-vote="down" data-name="' + escapeHtml(name) + '" data-ts="' + ts + '">👎 不准 ' + downN + '</button>' +
+      "</div>";
+    document.getElementById("revBox").hidden = false;
+  }
+  document.getElementById("revBoxClose").addEventListener("click", function () {
+    document.getElementById("revBox").hidden = true;
+  });
+  document.getElementById("revBoxReview").addEventListener("click", function () {
+    document.getElementById("revBox").hidden = true;
+    if (revBoxLast) openModal(revBoxLast.getAttribute("data-name"));
+  });
+  document.getElementById("revBox").addEventListener("click", function (e) {
+    if (e.target === e.currentTarget) { e.currentTarget.hidden = true; return; }
+    if (handleVote(e) && revBoxLast) openRevBox(revBoxLast);
+  });
+
+  document.getElementById("feedList").addEventListener("click", function (e) {
+    if (!e.target.closest) return;
+    if (handleVote(e)) return;
+    var item = e.target.closest(".feed-item");
+    if (item) openRevBox(item);
   });
 
   // 弹窗关闭：×、点遮罩、Esc
@@ -895,6 +1165,86 @@
     render();
     alert("已清除本地评分。");
   });
+
+  // 收藏码：店名下标差值 → 36 进制，横杠连接（如 k-3m-1），跨设备迁移收藏用
+  var favIndex = {};
+  RESTAURANTS.forEach(function (r, i) { favIndex[r.name] = i; });
+  function favsToCode() {
+    var idx = [];
+    Object.keys(state.favs).forEach(function (nm) {
+      if (favIndex[nm] != null) idx.push(favIndex[nm]);
+    });
+    idx.sort(function (a, b) { return a - b; });
+    if (!idx.length) return "";
+    var out = [], prev = -1;
+    idx.forEach(function (v) {
+      out.push((v - prev - 1).toString(36));
+      prev = v;
+    });
+    return out.join("-");
+  }
+  function codeToFavs(code) {
+    var parts = String(code || "").trim().toLowerCase().split("-");
+    var idx = [], prev = -1;
+    for (var i = 0; i < parts.length; i++) {
+      if (!/^[0-9a-z]+$/.test(parts[i])) return null;
+      var v = prev + parseInt(parts[i], 36) + 1;
+      if (v < 0 || v >= RESTAURANTS.length) return null;
+      idx.push(v);
+      prev = v;
+    }
+    return idx.map(function (i2) { return RESTAURANTS[i2].name; });
+  }
+  var favBox = document.getElementById("favBox");
+  var favBoxInput = document.getElementById("favBoxInput");
+  var favBoxTitle = document.getElementById("favBoxTitle");
+  var favBoxOk = document.getElementById("favBoxOk");
+  var favMode = "export";
+  function openFavBox(mode) {
+    favMode = mode;
+    if (mode === "export") {
+      var code = favsToCode();
+      if (!code) { alert("还没有收藏，先点几颗「☆ 收藏」"); return; }
+      favBoxTitle.textContent = "收藏码（复制后发到另一台设备导入）";
+      favBoxInput.value = code;
+      favBoxInput.readOnly = true;
+      favBoxOk.textContent = "复制";
+    } else {
+      favBoxTitle.textContent = "粘贴收藏码，导入并合并到本机收藏";
+      favBoxInput.value = "";
+      favBoxInput.readOnly = false;
+      favBoxOk.textContent = "导入";
+    }
+    favBox.hidden = false;
+    favBoxInput.focus();
+    if (mode === "export") favBoxInput.select();
+  }
+  function closeFavBox() { favBox.hidden = true; }
+  document.getElementById("exportFavs").addEventListener("click", function () { openFavBox("export"); });
+  document.getElementById("importFavs").addEventListener("click", function () { openFavBox("import"); });
+  document.getElementById("favBoxCancel").addEventListener("click", closeFavBox);
+  favBox.addEventListener("click", function (e) { if (e.target === favBox) closeFavBox(); });
+  favBoxOk.addEventListener("click", function () {
+    if (favMode === "export") {
+      var code = favBoxInput.value;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(closeFavBox, function () { favBoxInput.select(); });
+      } else {
+        favBoxInput.select();
+      }
+      return;
+    }
+    var names = codeToFavs(favBoxInput.value);
+    if (!names || !names.length) { alert("收藏码无效，请检查后重试"); return; }
+    var added = 0;
+    names.forEach(function (nm) {
+      if (!isFav(nm)) { state.favs[nm] = Date.now(); added++; }
+    });
+    saveFavs();
+    closeFavBox();
+    render();
+    alert("导入完成：新增 " + added + " 家，合计 " + names.length + " 家收藏");
+  });
   document.getElementById("search").addEventListener("input", function (e) {
     state.query = e.target.value.trim(); render();
   });
@@ -928,36 +1278,6 @@
     });
   });
 
-  function updateSortHeaders() {
-    Array.prototype.forEach.call(document.querySelectorAll("thead th[data-key]"), function (th) {
-      var key = th.getAttribute("data-key");
-      if (!th.getAttribute("data-label")) th.setAttribute("data-label", th.textContent.trim());
-      var label = th.getAttribute("data-label");
-      if (key !== "rank" && state.sortKey === key) {
-        th.textContent = label + (state.sortDir === -1 ? " ↓" : " ↑");
-        th.classList.add("sorted-h");
-      } else {
-        th.textContent = label;
-        th.classList.remove("sorted-h");
-      }
-    });
-  }
-
-  Array.prototype.forEach.call(document.querySelectorAll("thead th[data-key]"), function (th) {
-    th.addEventListener("click", function () {
-      var key = th.getAttribute("data-key");
-      if (key === "rank") {
-        state.sortKey = "score"; state.sortDir = -1;   // 回默认：综合分降序
-      } else if (state.sortKey === key) {
-        state.sortDir = -state.sortDir;
-      } else {
-        state.sortKey = key; state.sortDir = key === "name" ? 1 : -1;
-      }
-      updateSortHeaders();
-      render();
-    });
-  });
-
   document.getElementById("total").textContent = RESTAURANTS.length;
 
   // 出发点下拉（各期宿舍），距离与打分实时按所选点重算
@@ -972,6 +1292,7 @@
   var prefs = loadPrefs();
   state.myRatings = loadMyRatings();
   state.reviews = loadReviews();
+  state.favs = loadFavs();
   state.originKey = (prefs.originKey && DORMS[prefs.originKey]) ? prefs.originKey : Object.keys(DORMS)[0];
   ["wRating", "wCost", "wDist", "wDelivery", "useDelivery", "excludeChains",
    "excludeCanteens", "excludeDark", "fillOnly", "foodType"].forEach(function (k) {
@@ -1034,9 +1355,23 @@
 
   updatePcts();
   updatePresetActive();
-  updateSortHeaders();
   render();
   loadSharedFeed();
+})();
+</script>
+<script>
+// 问卷嵌入：微信/手机端禁止 iframe，改用按钮直接打开问卷星
+(function () {
+  var el = document.getElementById("fbEmbed");
+  if (!el) return;
+  var url = "https://v.wjx.cn/vm/P8pMD9T.aspx";
+  if (/MicroMessenger/i.test(navigator.userAgent) || window.innerWidth < 720) {
+    el.innerHTML = '<a class="fb-open" href="' + url + '">打开问卷 · 匿名 1 分钟</a>' +
+      '<p class="count" style="margin:10px 0 0">点按钮填写，提交后返回本页继续用。</p>';
+  } else {
+    el.innerHTML = '<iframe src="' + url + '" title="网站体验调查" loading="lazy" ' +
+      'style="width:100%;height:640px;border:1px solid var(--border);border-radius:8px"></iframe>';
+  }
 })();
 </script>
 <script src="ai_poi.js"></script>
