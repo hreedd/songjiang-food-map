@@ -65,6 +65,8 @@ def load_raw() -> pd.DataFrame:
                 cost = float((biz.get("cost") or "0").replace("元", ""))
             except ValueError:
                 cost = 0.0
+            photos = poi.get("photos") or []
+            photo = photos[0].get("url", "") if photos else ""
             rows.append(
                 {
                     "name": poi.get("name", ""),
@@ -75,6 +77,7 @@ def load_raw() -> pd.DataFrame:
                     "lat": float(loc[1]),
                     "rating": rating,
                     "cost": cost,
+                    "photo": photo,
                 }
             )
     # 手工补录的店（data/manual.csv，字段同 POI：name,address,category,lng,lat,rating,cost）
@@ -352,6 +355,7 @@ def main() -> None:
             "crowd_n": int(r["crowd_n"]),
             "mine": float(r["mine"]),
             "my_review": r["my_review"] if r["my_review"] else None,
+            "photo": r["photo"] if isinstance(r.get("photo"), str) else "",
         }
         for _, r in df.iterrows()
     ]

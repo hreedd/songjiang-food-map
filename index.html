@@ -159,6 +159,11 @@
   tbody td { padding: 10px 12px; border-top: 1px solid var(--border); font-size: 14px; }
   tbody tr:hover { background: #f8fafc; }
   .rank { color: var(--muted); width: 40px; }
+  .thumb {
+    float: left; width: 52px; height: 52px; margin: 2px 10px 2px 0;
+    border-radius: 10px; object-fit: cover; background: var(--border);
+  }
+  .modal-photo { width: 100%; border-radius: 10px; margin-top: 4px; display: block; }
   .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .badge {
     display: inline-block; padding: 1px 8px; border-radius: 999px;
@@ -302,7 +307,7 @@
 
 <button class="backtop" id="backtop" title="从高德/美团回来后点这里">返回</button>
 
-<script src="data.js?v=edc6e938"></script>
+<script src="data.js?v=7fc05fb3"></script>
 <script>
 (function () {
   var COST_MIN = 15, COST_MAX = 80, DIST_MAX = 2000, SATIETY_BASE = 3;
@@ -533,7 +538,8 @@
       (r.address || "") + " · " + (r.cost > 0 ? "人均 " + r.cost.toFixed(0) : "人均未知") +
       " · 高德 " + (r.rating > 0 ? r.rating.toFixed(1) : "—") +
       " · 同学 " + (r.crowd > 0 ? r.crowd.toFixed(1) : "—");
-    var body = '<div style="margin-top:12px">';
+    var body = (r.photo ? '<img class="modal-photo" src="' + escapeHtml(r.photo) + '" alt="" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">' : "") +
+      '<div style="margin-top:12px">';
     body += '<div class="count">给五个维度打分（点星星，再点同一颗可取消），写完点保存才生效：</div>';
     body += dimStars("口味", draft.taste);
     body += dimStars("环境", draft.env);
@@ -687,6 +693,7 @@
       html += "<tr>" +
         '<td class="rank" title="综合分全榜名次，不随搜索/排序变化">' + r._rank + "</td>" +
         "<td><div>" +
+        (r.photo ? '<img class="thumb" src="' + escapeHtml(r.photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">' : "") +
         '<span class="namelink" data-name="' + escapeHtml(r.name) + '" title="点击打分和评价">' + escapeHtml(r.name) + "</span>" +
         tasteInline(r) +
         '<span class="mobile-only">' + gradeBadge(r) + "</span>" +
