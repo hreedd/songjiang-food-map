@@ -79,6 +79,10 @@
   }
   .presets button[data-preset]:hover { background: #ffedd5; border-color: #f59e0b; color: #c2410c; }
   .presets button[data-preset].active { background: #f59e0b; border-color: #f59e0b; color: #fff; }
+  /* 品类一行排开不换行，窄屏压缩、超宽可滑 */
+  .cat-strip { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; }
+  .cat-strip::-webkit-scrollbar { display: none; }
+  .cat-strip button { flex: none; }
   .chip { cursor: pointer; user-select: none; position: relative; }
   .chip input { position: absolute; opacity: 0; width: 0; height: 0; }
   .chip span {
@@ -346,6 +350,7 @@
     .col-cost, .col-rate, .col-crowd, .col-dist, .col-delivery, .col-grade { display: none; }
     header h1 { font-size: 19px; }
     header .ai-fab { padding: 8px 11px !important; font-size: 12px !important; }
+    .cat-strip button { padding: 5px 10px; font-size: 12px; }
     .store-card { padding: 14px 14px; }
     .sc-photo { width: 64px; height: 64px; }
     .sc-rank { padding-top: 14px; font-size: 15px; }
@@ -376,7 +381,7 @@
       <input type="search" id="search" placeholder="搜索店名或地址…">
     </div>
     <div class="row">
-      <div class="presets row" style="gap:8px">
+      <div class="presets row cat-strip" style="gap:8px">
         <button data-type="all" class="active">全部</button>
         <button data-type="饭">正餐</button>
         <button data-type="小吃">小吃</button>
@@ -405,6 +410,21 @@
       <div class="fav-box-actions">
         <button id="revBoxReview">去评价</button>
         <button id="revBoxClose">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="fav-box" id="wxBox" hidden>
+    <div class="fav-box-inner">
+      <div class="fav-box-title">微信里打不开美团 / 点评</div>
+      <div style="font-size:13px;color:var(--muted);line-height:1.9">
+        微信里没法直接跳美团/点评（网页跳小程序需公众号备案，我们没有）。最顺的路径：
+        点「复制店名」→ 下拉微信聊天列表搜「美团」或「大众点评」小程序 → 粘贴店名搜索。
+      </div>
+      <div class="fav-box-actions">
+        <button id="wxCopy">复制店名</button>
+        <button id="wxGo">仍要打开</button>
+        <button id="wxCancel">取消</button>
       </div>
     </div>
   </div>
@@ -665,8 +685,8 @@
     var meituan = "https://www.meituan.com/s/" + encodeURIComponent(r.name);
     var dianping = "https://www.dianping.com/search/keyword/16/0_" + encodeURIComponent(r.name);
     return '<div class="jump"><a href="' + amap + '" target="_blank" rel="noopener" title="高德店家页">高德</a>' +
-      '<a href="' + meituan + '" target="_blank" rel="noopener" title="美团">美团</a>' +
-      '<a href="' + dianping + '" target="_blank" rel="noopener" title="大众点评">点评</a></div>';
+      '<a href="' + meituan + '" target="_blank" rel="noopener" title="美团" data-store="' + escapeHtml(r.name) + '">美团</a>' +
+      '<a href="' + dianping + '" target="_blank" rel="noopener" title="大众点评" data-store="' + escapeHtml(r.name) + '">点评</a></div>';
   }
 
   // 只读星条（行内展示用，不可点击——评分一律走弹窗，防手滑污染）
@@ -1071,6 +1091,39 @@
   });
   document.getElementById("moreSheet").addEventListener("click", function (e) {
     if (e.target === e.currentTarget) e.currentTarget.hidden = true;
+  });
+  // 微信内拦截美团/点评跳转（网页搜索被微信/美团拦截），给替代方案
+  var wxStore = "", wxUrl = "";
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest(".jump a");
+    if (!a || !/MicroMessenger/i.test(navigator.userAgent)) return;
+    var href = a.getAttribute("href") || "";
+    if (href.indexOf("meituan.com") < 0 && href.indexOf("dianping.com") < 0) return;
+    e.preventDefault();
+    wxStore = a.getAttribute("data-store") || "";
+    wxUrl = href;
+    document.getElementById("wxBox").hidden = false;
+  });
+  document.getElementById("wxCancel").addEventListener("click", function () {
+    document.getElementById("wxBox").hidden = true;
+  });
+  document.getElementById("wxBox").addEventListener("click", function (e) {
+    if (e.target === e.currentTarget) e.currentTarget.hidden = true;
+  });
+  document.getElementById("wxCopy").addEventListener("click", function () {
+    var t = wxStore;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(t).then(function () {
+        document.getElementById("wxBox").hidden = true;
+        alert("店名已复制：" + t);
+      }, function () { window.prompt("长按复制店名", t); });
+    } else {
+      window.prompt("长按复制店名", t);
+    }
+  });
+  document.getElementById("wxGo").addEventListener("click", function () {
+    document.getElementById("wxBox").hidden = true;
+    if (wxUrl) window.open(wxUrl, "_blank");
   });
 
   // 行内两个入口：点店名 / 点「评价」按钮 → 弹窗（评分只能在弹窗里给，防手滑）
