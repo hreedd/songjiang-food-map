@@ -308,6 +308,7 @@
 <button class="backtop" id="backtop" title="从高德/美团回来后点这里">返回</button>
 
 <script src="data.js?v=7fc05fb3"></script>
+<script>window.AI_CONFIG = { enabled: true, workerUrl: "https://1567946430-guhzfytmr4.ap-shanghai.tencentscf.com/advise" };</script>
 <script>
 (function () {
   var COST_MIN = 15, COST_MAX = 80, DIST_MAX = 2000, SATIETY_BASE = 3;
@@ -648,8 +649,8 @@
         (it.rev.pros ? '<div class="feed-pros">✓ ' + escapeHtml(it.rev.pros) + "</div>" : "") +
         (it.rev.cons ? '<div class="feed-cons">✗ ' + escapeHtml(it.rev.cons) + "</div>" : "") +
         '<div class="vote-row">' +
-        '<button type="button" class="vote-btn' + (my === "up" ? " on" : "") + '" data-vote="up" data-name="' + escapeHtml(it.r.name) + '" data-ts="' + (it.rev.ts || 0) + '">👍 有用' + (upN ? " " + upN : "") + '</button>' +
-        '<button type="button" class="vote-btn' + (my === "down" ? " on" : "") + '" data-vote="down" data-name="' + escapeHtml(it.r.name) + '" data-ts="' + (it.rev.ts || 0) + '">👎 不准' + (downN ? " " + downN : "") + '</button>' +
+        '<button type="button" class="vote-btn' + (my === "up" ? " on" : "") + '" data-vote="up" data-name="' + escapeHtml(it.r.name) + '" data-ts="' + (it.rev.ts || 0) + '">👍 ' + upN + ' 人觉得有用</button>' +
+        '<button type="button" class="vote-btn' + (my === "down" ? " on" : "") + '" data-vote="down" data-name="' + escapeHtml(it.r.name) + '" data-ts="' + (it.rev.ts || 0) + '">👎 ' + downN + ' 人觉得不准</button>' +
         "</div>" +
         "</div>";
     });
@@ -805,15 +806,17 @@
       if (prev === val) { delete vs[nm]; prev = val; } // 再点一次 = 取消
       else { vs[nm] = val; }
       saveVotes(vs);
-      // 全站计票（有后端时）：取消记 -1，新投记 +1
+      // 全站计票（有后端时）：取消记 -1，新投记 +1；本地先加减，数字立刻刷新
       var sh = sharedMatch(nm, ts);
       if (sh) {
         var b = shareBase();
         if (prev && vs[nm] !== prev) {
+          sh[prev] = Math.max(0, (sh[prev] || 0) - 1);
           fetch(b + "/vote", { method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ id: sh.id, v: prev, delta: -1 }) }).then(loadSharedFeed).catch(function () {});
         }
         if (vs[nm]) {
+          sh[vs[nm]] = (sh[vs[nm]] || 0) + 1;
           fetch(b + "/vote", { method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ id: sh.id, v: vs[nm], delta: 1 }) }).then(loadSharedFeed).catch(function () {});
         }
@@ -1017,7 +1020,6 @@
   loadSharedFeed();
 })();
 </script>
-<script>window.AI_CONFIG = { enabled: true, workerUrl: "https://1567946430-guhzfytmr4.ap-shanghai.tencentscf.com/advise" };</script>
 <script src="ai_poi.js"></script>
 <script src="ai.js"></script>
 </body>
