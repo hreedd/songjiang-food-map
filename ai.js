@@ -43,6 +43,23 @@
     return a;
   }
 
+  /* 实时问答上下文：把当前榜单前 15 家的真实字段交给后端（AI 只能引用这批）
+   * 注意：data.js 用 const 声明 RESTAURANTS，不挂 window，必须用裸标识符读 */
+  function storeContext() {
+    try {
+      var list = (typeof RESTAURANTS !== "undefined" && RESTAURANTS) || window.RESTAURANTS || [];
+      return list.slice(0, 15).map(function (s) {
+        return {
+          name: s.name,
+          taste_score: s.rating,
+          avg_price: s.cost,
+          satiety: null,
+          delivery_flag: s.delivery === 1 ? "支持" : (s.delivery === 0 ? "不支持" : "未知")
+        };
+      });
+    } catch (e) { return []; }
+  }
+
   /* ---- UI ---- */
   function boot() {
     var st = document.createElement("style");
@@ -93,7 +110,26 @@
     }
     function ask(q) {
       ans.innerHTML = '<div class="ai-src">思考中…</div>';
-      render(adviceFromCorpus(q));
+      var worker = (CFG.workerUrl || "").trim();
+      if (!worker && (location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
+        worker = "/advise"; // 本地演示（ai-worker/dev_server.py）：同源即自动接管
+      }
+      if (worker) {
+        fetch(worker, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: q, stores: storeContext() })
+        }).then(function (r) {
+          if (!r.ok) throw new Error("http " + r.status);
+          return r.json();
+        }).then(function (d) {
+          render({ text: d.text, source: d.source || "AI 实时问答", via: "live" });
+        }).catch(function () {
+          render(adviceFromCorpus(q)); // 后端不可用 → 千舆语料兜底
+        });
+      } else {
+        render(adviceFromCorpus(q));
+      }
     }
     fab.addEventListener("click", function () { panel.classList.toggle("open"); });
     panel.querySelector("#ai-close").addEventListener("click", function () { panel.classList.remove("open"); });

@@ -1,0 +1,12 @@
+name = "food-map-ai"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+LLM_BASE_URL = "https://api.deepseek.com"
+LLM_MODEL = "deepseek-chat"
+# LLM_KEY 是密钥，用 `wrangler secret put LLM_KEY` 设置，不要写进本文件
+
+[[kv_namespaces]]
+binding = "FB"
+id = "2c35a65d12c246d8924e136f86235e61"

@@ -133,6 +133,12 @@
     border-top: 1px solid var(--border); padding: 10px 2px; cursor: pointer;
   }
   .feed-item:hover { background: #f8fafc; }
+  .vote-row { display: flex; gap: 10px; margin-top: 6px; }
+  .vote-btn {
+    border: 1px solid var(--border); background: #fff; color: var(--muted);
+    border-radius: 999px; padding: 3px 12px; font-size: 12px; cursor: pointer;
+  }
+  .vote-btn.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
   .feed-item .fname { font-weight: 600; color: var(--text); }
   .btn-export {
     padding: 6px 12px; font-size: 13px; border: 1px solid var(--border);
@@ -182,7 +188,7 @@
 <div class="wrap">
   <header>
     <h1>松江大学城美食推荐</h1>
-    <p>拖动权重、勾选因素，榜单实时重算。数据来源：高德地图 POI，共 <span id="total">0</span> 家店。更新数据：双击项目里的「更新数据.bat」。</p>
+    <p>拖动权重、勾选因素，榜单实时重算。数据来源：高德地图 POI，共 <span id="total">0</span> 家店。</p>
     <p>配套材料：<a href="report.html">业务分析报告</a>（高德千舆生成） · <a href="poi_stats.xlsx">POI 分类统计</a> · <a href="https://github.com/hreedd/songjiang-food-map">代码仓库</a></p>
   </header>
 
@@ -244,6 +250,15 @@
     <div id="feedList"></div>
   </div>
 
+  <div class="card" id="feedback">
+    <details>
+      <summary style="cursor:pointer;font-weight:600">试用后，评价一下本站（点开填写，匿名 1 分钟）</summary>
+      <p style="margin:10px 0 12px;color:var(--muted);font-size:13px">吐槽尽管来，每条我们都会看。</p>
+      <iframe src="https://v.wjx.cn/vm/P8pMD9T.aspx" title="网站体验调查" loading="lazy"
+        style="width:100%;height:640px;border:1px solid var(--border);border-radius:8px"></iframe>
+    </details>
+  </div>
+
   <div class="table-scroll">
   <table>
     <thead>
@@ -264,6 +279,11 @@
   </table>
   </div>
 </div>
+
+<footer style="text-align:center;color:var(--muted);font-size:12px;line-height:1.9;padding:24px 16px 40px">
+  松江大学城美食地图 · wyt 出品 · 数据快照 2026-12<br>
+  评分 = 高德评分 + 同学问卷 + 个人评分合成；「可外卖」为人工核验的事实字段，未核实则标注未知
+</footer>
 
 <div class="modal-mask" id="modalMask">
   <div class="modal">
@@ -306,6 +326,41 @@
   }
   function saveReviews() {
     try { localStorage.setItem("food_reviews", JSON.stringify(state.reviews)); } catch (e) {}
+  }
+  // 评价点赞/踩：与评价同为本机记录（food_votes: {店名: "up"|"down"}）；接入 Worker 后升级为全站计票
+  var voteCache = null;
+  function getVotes() {
+    if (!voteCache) {
+      try { voteCache = JSON.parse(localStorage.getItem("food_votes") || "{}"); }
+      catch (e) { voteCache = {}; }
+    }
+    return voteCache;
+  }
+  function saveVotes(v) {
+    voteCache = v;
+    try { localStorage.setItem("food_votes", JSON.stringify(v)); } catch (e) {}
+  }
+  // 共享评价后端（Cloudflare Worker / 本机 dev_server 同一契约）；不可用时静默退化为本机评价
+  var sharedFeed = null;
+  function shareBase() {
+    var wb = ((window.AI_CONFIG && window.AI_CONFIG.workerUrl) || "").trim();
+    return wb ? wb.replace(/\/advise$/, "") : "";
+  }
+  function loadSharedFeed() {
+    fetch(shareBase() + "/feedback").then(function (r) {
+      if (!r.ok) throw new Error("no backend");
+      return r.json();
+    }).then(function (d) {
+      sharedFeed = d.items || [];
+      renderFeed();
+    }).catch(function () { sharedFeed = []; });
+  }
+  function sharedMatch(name, ts) {
+    if (!sharedFeed) return null;
+    for (var i = 0; i < sharedFeed.length; i++) {
+      if (sharedFeed[i].name === name && sharedFeed[i].ts === ts) return sharedFeed[i];
+    }
+    return null;
   }
   function loadPrefs() {
     try { return JSON.parse(localStorage.getItem("food_prefs") || "{}"); }
@@ -526,6 +581,15 @@
       };
       saveMyRatings();
       saveReviews();
+      // 同步到共享后端（别人也能看到这条评价）；失败静默，本机照常
+      fetch(shareBase() + "/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: r.name, taste: draft.taste, pros: draft.pros,
+          cons: draft.cons, ts: state.reviews[r.name].ts
+        })
+      }).then(loadSharedFeed).catch(function () {});
       render();
       document.getElementById("modalMask").classList.remove("open");
     });
@@ -534,17 +598,41 @@
   // 最新评价信息流：一店一条（优缺点），点击进评价弹窗
   function renderFeed() {
     var items = [];
+    var seen = {};
     RESTAURANTS.forEach(function (r) {
       var rev = effectiveReview(r) || {};
-      if (rev.pros || rev.cons) items.push({ r: r, rev: rev });
+      if (rev.pros || rev.cons) {
+        items.push({ r: r, rev: rev });
+        seen[r.name + "|" + (rev.ts || 0)] = 1;
+      }
     });
+    if (sharedFeed) {
+      sharedFeed.forEach(function (x) {
+        if (seen[x.name + "|" + (x.ts || 0)]) return;
+        var r = null;
+        for (var i = 0; i < RESTAURANTS.length; i++) {
+          if (RESTAURANTS[i].name === x.name) { r = RESTAURANTS[i]; break; }
+        }
+        if (!r) return; // 库里没有的店不显示（宁缺毋滥）
+        items.push({ r: r, rev: x });
+      });
+    }
     items.sort(function (a, b) { return (b.rev.ts || 0) - (a.rev.ts || 0); });
     var html = "";
     items.slice(0, 30).forEach(function (it) {
+      var vs = getVotes();
+      var my = vs[it.r.name] || "";
+      var sh = sharedMatch(it.r.name, it.rev.ts);
+      var upN = sh ? (sh.up || 0) : 0;
+      var downN = sh ? (sh.down || 0) : 0;
       html += '<div class="feed-item"><span class="namelink fname" data-name="' + escapeHtml(it.r.name) + '">' +
         escapeHtml(it.r.name) + "</span>" + tasteInline(it.r) +
         (it.rev.pros ? '<div class="feed-pros">✓ ' + escapeHtml(it.rev.pros) + "</div>" : "") +
         (it.rev.cons ? '<div class="feed-cons">✗ ' + escapeHtml(it.rev.cons) + "</div>" : "") +
+        '<div class="vote-row">' +
+        '<button type="button" class="vote-btn' + (my === "up" ? " on" : "") + '" data-vote="up" data-name="' + escapeHtml(it.r.name) + '" data-ts="' + (it.rev.ts || 0) + '">👍 有用' + (upN ? " " + upN : "") + '</button>' +
+        '<button type="button" class="vote-btn' + (my === "down" ? " on" : "") + '" data-vote="down" data-name="' + escapeHtml(it.r.name) + '" data-ts="' + (it.rev.ts || 0) + '">👎 不准' + (downN ? " " + downN : "") + '</button>' +
+        "</div>" +
         "</div>";
     });
     document.getElementById("feedList").innerHTML =
@@ -687,7 +775,34 @@
     if (link) openModal(link.getAttribute("data-name"));
   });
   document.getElementById("feedList").addEventListener("click", function (e) {
-    var link = e.target.closest ? e.target.closest(".namelink") : null;
+    if (!e.target.closest) return;
+    var vb = e.target.closest(".vote-btn");
+    if (vb) {
+      var nm = vb.getAttribute("data-name");
+      var val = vb.getAttribute("data-vote");
+      var ts = Number(vb.getAttribute("data-ts")) || 0;
+      var vs = getVotes();
+      var prev = vs[nm] || "";
+      if (prev === val) { delete vs[nm]; prev = val; } // 再点一次 = 取消
+      else { vs[nm] = val; }
+      saveVotes(vs);
+      // 全站计票（有后端时）：取消记 -1，新投记 +1
+      var sh = sharedMatch(nm, ts);
+      if (sh) {
+        var b = shareBase();
+        if (prev && vs[nm] !== prev) {
+          fetch(b + "/vote", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: sh.id, v: prev, delta: -1 }) }).then(loadSharedFeed).catch(function () {});
+        }
+        if (vs[nm]) {
+          fetch(b + "/vote", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: sh.id, v: vs[nm], delta: 1 }) }).then(loadSharedFeed).catch(function () {});
+        }
+      }
+      renderFeed();
+      return;
+    }
+    var link = e.target.closest(".namelink");
     if (link) openModal(link.getAttribute("data-name"));
   });
 
@@ -850,9 +965,10 @@
   updatePresetActive();
   updateSortHeaders();
   render();
+  loadSharedFeed();
 })();
 </script>
-<script>window.AI_CONFIG = { enabled: true, provider: "precomputed" };</script>
+<script>window.AI_CONFIG = { enabled: true, workerUrl: "https://1567946430-guhzfytmr4.ap-shanghai.tencentscf.com/advise" };</script>
 <script src="ai_poi.js"></script>
 <script src="ai.js"></script>
 </body>

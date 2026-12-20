@@ -1,0 +1,3 @@
+#!/bin/sh
+# 腾讯云 SCF Web 函数启动脚本（Node）
+exec node server.js

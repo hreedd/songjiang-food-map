@@ -1,3 +1,8 @@
 # 本地密钥和原始数据不进版本库
 config.py
 data/raw/
+
+ai-worker/node_modules/
+ai-worker/login_out.txt
+ai-worker/login_err.txt
+ai-worker/feedback_local.json
